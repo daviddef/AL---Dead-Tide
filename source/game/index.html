@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dead Tide</title>
+<meta name="claude:search" content="Dead Tide is a third-person 3D zombie survival game on a low-poly tropical desert island. The player customizes a castaway, gathers wood, stone and food by day, crafts weapons, builds barricades and campfires, and fights zombies and monsters that come out only at night, until a boat is built to escape the island. It has a 7-slot backpack, hunger and thirst bars, sheep, a wooden shack, and caves to mine for coal, copper and gold. It plays with keyboard and mouse or touch.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Stardos+Stencil:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6efdf;--dim:#c9cdbf;--pine:#0d3a44;--pane:rgba(14,38,38,.82);--mango:#ffb52e;--coral:#ee5038}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#274b4d;color:var(--ink);font:500 16px/1.4 "Barlow Semi Condensed","Arial Narrow",sans-serif;
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
+[hidden]{display:none!important}
+#fx,#black{position:fixed;inset:0;pointer-events:none;opacity:0}
+#fx{background:radial-gradient(ellipse at center,transparent 45%,rgba(170,20,10,.85))}
+#black{background:#050b0c;transition:opacity .7s}
+
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.65)}
+#compass{position:absolute;top:6px;left:50%;width:min(420px,72vw);height:36px;transform:translateX(-50%)}
+#left{position:absolute;left:12px;top:46px;width:138px}
+.stat{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:17px}
+.stat b{flex:1;height:8px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden}
+.stat b i{display:block;height:100%;border-radius:4px;background:var(--c)}
+.stat.low{animation:low .8s infinite alternate}@keyframes low{to{opacity:.35}}
+.slots button{position:relative;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:26px;background:rgba(10,34,38,.72);border:2px solid rgba(246,239,223,.3);padding:0}
+.slots button.eat{color:#ffd98a}.slots button.none{opacity:.55}.slots button.on{border-color:var(--mango);background:rgba(120,78,10,.8)}
+.slots b{position:absolute;right:4px;bottom:1px;font-size:15px;line-height:1.1;color:var(--ink);text-shadow:0 0 3px #000,0 0 3px #000}
+#inv{--n:8;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;width:min(calc(var(--n)*58px),calc(100vw - 16px));pointer-events:auto}
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(4,22,28,.55),transparent)}
+#bag .slots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 16px}#bag h3{margin:0;font-size:18px}
+#right{position:absolute;right:12px;top:46px;width:min(210px,42vw);text-align:right}
+#clock{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:700;font-size:18px}
+#bFolk,#pause{pointer-events:auto;width:44px;height:44px;margin:-10px -8px -10px 0;display:grid;place-items:center;font-size:22px}
+#goal{margin:10px 0 0;font-size:16px;line-height:1.25}
+#goal span{display:block;color:var(--mango);font-weight:700}
+#aim{position:absolute;left:50%;top:64%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-weight:600;font-size:18px}
+#aim span:not(:empty){display:inline-block;padding:3px 12px;border-radius:7px;background:rgba(8,32,36,.62)}
+#aim i{display:block;height:4px;width:90px;margin:4px auto 0;background:rgba(0,0,0,.45);border-radius:2px;overflow:hidden}
+#aim i u{display:block;height:100%;background:var(--mango)}
+#toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);width:min(440px,84vw);text-align:center;font-size:20px;font-weight:600;line-height:1.25}
+#toast p{margin:0 0 4px;animation:t 3.4s forwards}@keyframes t{0%{opacity:0;transform:translateY(8px)}8%,75%{opacity:1;transform:none}100%{opacity:0}}
+#keys{position:absolute;left:12px;bottom:74px;font-size:15px;color:var(--dim)}#keys b{color:var(--ink)}
+#touch button{position:absolute;pointer-events:auto;border-radius:50%;width:56px;height:56px;display:grid;place-items:center;font-size:26px;background:rgba(14,38,38,.62);border:2px solid rgba(246,239,223,.5)}
+#touch button:active,#touch .on{background:var(--mango);color:#1d2b28;border-color:var(--ink)}
+#touch #bAct{right:22px;bottom:34px;width:92px;height:92px;font-size:42px}
+#touch #bJump{right:126px;bottom:28px}#touch #bCraft{right:112px;bottom:98px}#touch #bTorch{right:40px;bottom:140px}
+#touch #bCancel{right:112px;bottom:98px;background:var(--coral)}
+@media(max-aspect-ratio:1/1){#touch{position:absolute;inset:0 0 58px}}
+@media(min-width:700px) and (min-height:600px){#touch button{width:72px;height:72px;font-size:33px}#touch #bAct{width:122px;height:122px;font-size:56px;right:34px;bottom:44px}#touch #bJump{right:172px;bottom:36px}#touch #bCraft,#touch #bCancel{right:158px;bottom:128px}#touch #bTorch{right:66px;bottom:184px}
+#left{width:200px;left:18px}.stat{font-size:22px;margin-bottom:9px}.stat b{height:11px}#right{width:260px;right:18px}#clock{font-size:21px}#goal{font-size:19px}#aim{font-size:21px}#inv{width:min(calc(var(--n)*70px),calc(100vw - 24px))}#inv button{font-size:33px}#keys{bottom:92px}}
+@media(min-width:700px) and (min-height:600px) and (max-aspect-ratio:1/1){#touch{inset:0 0 76px}}
+#stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(246,239,223,.45);background:rgba(14,38,38,.25)}
+#stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(246,239,223,.75)}
+
+#ppG .cost{display:block;text-align:right}#ppG button[aria-pressed=true]{outline:2px solid var(--mango)}
+#trkL{margin:8px 0 0;font-size:16px;font-weight:700;color:#fff}@media(min-width:700px) and (min-height:600px){#trkL{font-size:19px}}
+#trk{position:fixed;left:0;top:0;pointer-events:none;text-align:center;font-weight:700;font-size:16px;color:#fff;text-shadow:0 1px 3px #000}#trk i{display:block;width:0;height:0;margin:0 auto 2px;border:8px solid transparent;border-top:11px solid #fff;border-bottom:0;order:2}#trk{display:flex;flex-direction:column}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tags div{position:absolute;left:0;top:0;width:210px;margin-left:-105px;text-align:center;font-size:16px;line-height:1.2;font-weight:600;text-shadow:0 1px 3px #000,0 0 4px #000}
+#tags small{display:block;font-size:14px;color:#ffd98a}
+#tags q{quotes:none;display:table;margin:0 auto 4px;padding:5px 10px;border-radius:10px;background:rgba(246,239,223,.94);color:#1d2b28;text-shadow:none}#tags q:empty,#tags [hidden]{display:none}
+#tags p{display:flex;gap:3px;width:84px;margin:3px auto 0}#tags p i{flex:1;height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}#tags u{display:block;height:100%;background:var(--c)}#tags small.need{color:#ff9d7a;font-weight:700}
+#tkH{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 14px}.dlg p.hint{margin:4px 0 0;font-size:16px;opacity:.85}#tkB button:disabled{opacity:.4}#tkH .stat{font-size:16px;margin:0}
+#talk h3{margin:12px 0 2px;font-size:18px}#tkP{margin:0 0 8px!important;font-size:16px;opacity:.85}#tkG{display:grid;grid-template-columns:repeat(auto-fill,54px);gap:6px}#tkG p{grid-column:1/-1;margin:0}
+#tkM{color:#ffd98a}#tkS{font-size:21px;line-height:1.35;margin:12px 0!important}
+#tkB h3{margin:12px 0 8px;font-size:18px}#tkB .opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.screen{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:flex}
+#title{background:linear-gradient(to top,rgba(9,28,30,.88),rgba(9,28,30,.1) 62%);align-items:flex-end;padding:24px clamp(18px,5vw,64px) clamp(22px,5vh,56px)}
+h1,h2{font-family:"Stardos Stencil","Rockwell",serif;font-weight:700;line-height:1;margin:0}
+h1{font-size:clamp(52px,13vw,116px);text-shadow:0 3px 24px rgba(0,0,0,.35)}
+h2{font-size:clamp(32px,7vw,46px)}
+#title p{max-width:46ch;margin:12px 0 20px;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.go{min-height:50px;padding:10px 24px;border-radius:8px;font-weight:700;font-size:19px;background:var(--mango);color:#1c2624}
+.go.alt{background:rgba(246,239,223,.16);color:var(--ink)}
+.go:hover{filter:brightness(1.1)}
+.dlg{background:rgba(7,20,21,.55);padding:16px}
+.dlg>div{margin:auto;width:min(560px,100%);background:var(--pine);border-radius:14px;padding:clamp(18px,4vw,30px)}
+.dlg p{margin:10px 0 18px}
+:is(#list,#ppG){display:grid;gap:8px;margin:16px 0}
+:is(#list,#ppG) h3{margin:10px 0 0;font-size:18px;color:var(--mango)}
+:is(#list,#ppG) small .no{display:inline}
+:is(#list,#ppG) button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;padding:10px 12px;min-height:62px;border-radius:9px;background:rgba(246,239,223,.09);touch-action:pan-y}
+:is(#list,#ppG) button>svg{font-size:36px;color:var(--mango)}
+:is(#list,#ppG) strong{display:block;font-size:18px;line-height:1.2}:is(#list,#ppG) small{font-size:15px;color:var(--dim);line-height:1.2;display:block}
+:is(#list,#ppG) .cost{display:flex;gap:9px;font-weight:700}:is(#list,#ppG) .cost span{display:flex;align-items:center;gap:3px}:is(#list,#ppG) .no{color:#ff9a86}
+:is(#list,#ppG) button[aria-disabled=true]{opacity:.62;cursor:default}
+:is(#list,#ppG) button:not([aria-disabled=true]):hover{background:rgba(246,239,223,.2)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14px 0 20px}dt{font-weight:700}dd{margin:0;color:var(--dim)}
+#look{pointer-events:none;overflow:hidden;align-items:stretch;justify-content:flex-end}
+#look>div{pointer-events:auto;width:min(440px,46vw);background:var(--pine);padding:22px 24px;overflow:auto;touch-action:pan-y}
+#look label,#look h3{display:block;font-weight:700;font-size:16px;margin:14px 0 6px;line-height:1.2}
+#look input{width:100%;height:46px;padding:0 12px;border-radius:8px;border:2px solid rgba(246,239,223,.35);background:rgba(0,0,0,.2);color:var(--ink);font:inherit;font-size:18px;user-select:text;-webkit-user-select:text}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{min-height:44px;min-width:44px;padding:4px 13px;border-radius:8px;background:rgba(246,239,223,.12);font-weight:600;touch-action:pan-y}
+.opts button.sw{padding:0;border-radius:50%;background:var(--s);border:3px solid var(--pine);box-shadow:0 0 0 1px rgba(246,239,223,.35)}
+.opts button[aria-pressed=true]{background:var(--ink);color:#12302f}
+.opts button.sw[aria-pressed=true]{background:var(--s);box-shadow:0 0 0 3px var(--mango)}
+#look .row{position:sticky;bottom:-22px;margin:18px -24px -22px;padding:12px 24px 18px;background:var(--pine)}
+@media(max-aspect-ratio:1/1){#look{flex-direction:column}#look>div{width:100%;height:56%;padding:14px 18px;border-radius:16px 16px 0 0}#look .row{bottom:-14px;margin:14px -18px -14px;padding:10px 18px 14px}}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#1c4245}
+@media(max-height:480px){#left{width:210px}.stat{width:138px;margin-bottom:3px}h1{font-size:60px}#title p{margin:6px 0 12px}#toast{top:20%}}
+@media(prefers-reduced-motion:reduce){.stat.low,#toast p{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="fx"></div>
+
+<div id="hud" hidden>
+  <canvas id="compass"></canvas>
+  <div id="left"><div id="stats"></div></div>
+  <div id="inv" class="slots"></div>
+  <div id="right">
+    <div id="clock"><span id="when"></span><button id="bFolk" aria-label="Find people"></button><button id="pause" aria-label="Pause"></button></div>
+    <p id="goal"><span id="g1"></span><em id="g2" style="font-style:normal"></em></p>
+    <p id="trkL" hidden></p>
+  </div>
+  <div id="aim"><span id="aimT"></span><i id="aimB"><u></u></i></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="keys"><b>C</b> craft &nbsp; <b>E</b> or click use &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
+  <div id="touch" hidden>
+    <div id="stick" hidden><i></i></div>
+    <button id="bAct" aria-label="Use or attack"></button><button id="bJump" aria-label="Jump"></button>
+    <button id="bCraft" aria-label="Craft"></button><button id="bTorch" aria-label="Torch" hidden></button>
+    <button id="bCancel" aria-label="Cancel building" hidden></button>
+  </div>
+</div>
+<div id="tags"></div>
+<div id="trk" hidden><i></i><span></span></div>
+<div id="black"></div>
+
+<section id="title" class="screen" hidden><div>
+  <h1>Dead Tide</h1>
+  <p>You are washed up on a desert island. The days are yours to gather, craft and build. The nights belong to the drowned. Build a boat, stay alive, and sail home.</p>
+  <div class="row"><button class="go" id="cont" hidden>Continue</button><button class="go" id="new">New game</button></div>
+</div></section>
+
+<section id="look" class="screen" hidden><div>
+  <h2>Your castaway</h2>
+  <label for="who">Name</label><input id="who" maxlength="16" autocomplete="off" spellcheck="false">
+  <div id="opts"></div>
+  <div class="row"><button class="go" id="begin">Wash ashore</button><button class="go alt" id="dice">Surprise me</button></div>
+</div></section>
+
+<section id="craft" class="screen dlg" hidden><div>
+  <h2>Craft</h2><div id="list"></div><button class="go" id="craftX">Back to the island</button>
+</div></section>
+
+<section id="bag" class="screen dlg" hidden><div>
+  <h2 id="bagT">Backpack</h2><p id="bagP"></p>
+  <div id="chestW"><h3>In the chest</h3><div id="chestG" class="slots"></div><h3>In your backpack</h3></div>
+  <div id="packG" class="slots"></div>
+  <div class="row"><button class="go" id="bagUse">Use one</button><button class="go alt" id="bagDrop">Drop stack</button><button class="go alt" id="bagX">Close</button></div>
+</div></section>
+
+<section id="talk" class="screen dlg" hidden><div>
+  <h2 id="tkN"></h2><p id="tkM"></p><div id="tkH"></div><p id="tkS"></p>
+  <h3>Give from your backpack</h3><p id="tkP"></p><div id="tkG" class="slots"></div>
+  <div id="tkB"></div>
+  <div class="row"><button class="go" id="tkX">Goodbye</button></div>
+</div></section>
+
+<section id="people" class="screen dlg" hidden><div>
+  <h2>People</h2><p id="ppP"></p><div id="ppG"></div>
+  <div class="row"><button class="go" id="ppX">Close</button></div>
+</div></section>
+
+<section id="paused" class="screen dlg" hidden><div>
+  <h2>Paused</h2>
+  <dl id="help"></dl>
+  <div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="relook">Change look</button><button class="go alt" id="mute">Sound: on</button><button class="go alt" id="restart">New game</button></div>
+</div></section>
+
+<section id="dead" class="screen dlg" hidden><div>
+  <h2>You joined the drowned</h2><p id="why"></p>
+  <div class="row"><button class="go" id="retry">Return to last dawn</button><button class="go alt" id="again">New game</button></div>
+</div></section>
+
+<section id="won" class="screen dlg" hidden><div>
+  <h2>You got away</h2><p id="tally"></p>
+  <div class="row"><button class="go" id="again2">New island</button><button class="go alt" id="stay">Stay a while</button></div>
+</div></section>
+
+<div id="load"><h2>Dead Tide</h2><p id="loadT">Loading the island…</p></div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
