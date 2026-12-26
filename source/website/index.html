@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dead Tide website</title>
+<meta name="claude:search" content="The website for Dead Tide, a 3D zombie survival game on a desert island, played in the browser. Visitors drag a slider to turn the same beach from midday to a night of monsters, step through six house levels, meet the five night creatures, see what the escape boat costs, read the controls and follow a link to play. Illustrated with pictures from the game in sand, deep night blue and dawn peach. A game landing page or promo site.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Stardos+Stencil:wght@700&display=swap">
+<style>
+:root{color-scheme:light;--sand:#f3dfb1;--ink:#12302f;--night:#0a1a2a;--foam:#f6efdf;--dawn:#f3ab86;--red:#c92f1a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--ink);font:500 18px/1.5 "Barlow Semi Condensed","Arial Narrow",sans-serif;overflow-x:clip}
+img{display:block;width:100%;max-width:100%;object-fit:cover}
+a{color:inherit}
+h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}
+h1,h2{font-family:"Stardos Stencil",Rockwell,serif;font-weight:700;line-height:1;text-wrap:balance}
+h2{font-size:clamp(34px,5.4vw,56px)}
+h3{font-size:23px;line-height:1.2;font-weight:700}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.night :focus-visible,.bar :focus-visible{outline-color:var(--foam)}
+.band{padding:clamp(48px,7vw,96px) max(5vw,18px)}
+.in{max-width:1240px;margin:auto}
+.lead{max-width:58ch;margin-top:14px;font-size:20px}
+.go{display:inline-flex;align-items:center;min-height:54px;padding:10px 28px;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:20px;text-decoration:none}
+.go:hover{background:#a92411}
+
+#top{position:relative;height:clamp(500px,82svh,900px);overflow:hidden;color:var(--foam);transition:color .3s}
+#top.light{color:#0c2433}
+#top>img{position:absolute;inset:0;height:100%;object-position:56% 50%}
+nav{position:absolute;inset:0 0 auto;display:flex;flex-wrap:wrap;gap:0 24px;padding:10px 18px 10px 31%;font-weight:600}
+nav a{display:flex;align-items:center;min-height:44px;text-decoration:none}nav a:hover{text-decoration:underline}
+.name{position:absolute;left:31%;top:62px;width:min(440px,36vw)}
+h1{font-size:clamp(68px,min(8.4vw,13.5svh),140px);line-height:.86}
+.name p{margin:12px 0 18px;font-size:21px;line-height:1.35;font-weight:600;max-width:30ch}
+.bar{background:var(--night);color:var(--foam);padding:18px max(5vw,18px) 22px}
+.bar .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px 48px;align-items:center}
+#say{font-size:20px;line-height:1.35;min-height:2.7em;display:flex;align-items:center}
+input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:44px;margin:0;background:none;cursor:grab}
+input::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,#8cc4e8,#a9bed0 25%,#5b5360 50%,#1d3a5c 75%,#f3ab86)}
+input::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(90deg,#8cc4e8,#a9bed0 25%,#5b5360 50%,#1d3a5c 75%,#f3ab86)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;margin-top:-12px;border-radius:50%;background:var(--foam);border:5px solid var(--red)}
+input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--foam);border:5px solid var(--red)}
+#times{display:flex;justify-content:space-between}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+#times button{font-weight:600;opacity:.75;min-width:44px}
+#times button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+
+#day{background:var(--sand)}
+.trio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px 24px;margin-top:36px}
+.trio>div:first-child{grid-column:1/-1}.trio>div{grid-column:span 6}
+.trio img{aspect-ratio:16/9}.trio>div:first-child img{aspect-ratio:21/9;object-position:50% 80%}
+.trio h3{margin:14px 0 4px}.trio p{max-width:62ch}
+
+#home{background:var(--sand)}
+#home .pic{position:relative;aspect-ratio:16/8;max-height:86svh;width:100%;overflow:hidden}
+#home .pic img{position:absolute;inset:0;height:100%;opacity:0;object-position:50% 35%}#home .pic img.on{opacity:1}
+#home .band{padding-top:28px}
+#home .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 48px}
+#lv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#lv button{height:56px;background:#dcc285;font-weight:700;font-size:20px;border-radius:6px}
+#lv button[aria-pressed=true]{background:var(--ink);color:var(--foam)}
+#lvT{margin-top:18px;min-height:6em}#lvT strong{font-size:26px;line-height:1.2;display:block}
+
+.night{background:var(--night);color:var(--foam)}
+#mobs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:44px 24px;margin-top:36px}
+#mobs>div{grid-column:span 2}#mobs>div:nth-child(n+4){grid-column:span 3}
+#mobs img{aspect-ratio:1}#mobs>div:nth-child(n+4) img{aspect-ratio:16/9}
+#mobs h3{margin:14px 0 4px;font-size:26px}
+#mobs dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;margin-top:12px;font-size:16px}
+#mobs dd{height:10px;border-radius:5px;background:#24384a}#mobs i{display:block;height:100%;border-radius:5px;background:#ff6a4d}
+
+#camp{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);background:#0f6068;color:#fff}
+#camp>img{height:100%;min-height:340px}
+#camp .t{padding:clamp(40px,6vw,88px) max(5vw,18px) clamp(40px,6vw,88px) clamp(18px,4vw,56px);align-self:center}
+#camp .t p{margin-top:14px;max-width:54ch}
+#camp>img:last-child{grid-column:1/-1;aspect-ratio:21/9;min-height:0;height:auto;object-position:50% 70%}
+
+#boat{background:var(--dawn);color:#2b1410}
+#boat>img{aspect-ratio:16/8;max-height:88svh;object-position:50% 60%}
+#boat ol{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:32px}
+#boat li{border-top:8px solid var(--red);padding-top:12px}
+#boat li p{font-size:20px}
+#boat .lead+ol+p{margin-top:32px;font-size:20px;max-width:60ch}
+
+#play .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}
+#play .w{grid-column:1/-1}
+#play dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;margin-top:12px}
+#play dt{font-weight:700}
+footer{background:#06111c;color:#c9d3da;padding:24px max(5vw,18px);font-size:16px}
+footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-between}
+
+@media(max-width:1000px){
+ #top>img{object-position:57% 50%}
+ .name{left:max(5vw,18px);top:64px;width:auto;right:18px}
+ nav{padding-inline:max(5vw,18px);gap:0 20px}
+ .bar .in,#home .in,#camp{grid-template-columns:minmax(0,1fr)}
+ #home .in{gap:20px}
+ #camp .t{padding-left:max(5vw,18px)}#camp>img{height:auto;min-height:0;aspect-ratio:16/10}
+ #home .pic,#boat>img{aspect-ratio:4/3}
+ #boat ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+ .trio>div,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
+ .trio>div:first-child img{aspect-ratio:4/3}
+ #mobs img{aspect-ratio:4/3}
+ #play .in{grid-template-columns:minmax(0,1fr)}
+ .name p{font-size:19px;margin:12px 0 16px}
+ nav{font-size:17px;gap:0 16px}#lv button{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#top{transition:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <img src="img/hero-noon.jpg" alt="" data-h="0">
+  <img src="img/hero-late.jpg" alt="" data-h="1">
+  <img src="img/hero-dusk.jpg" alt="" data-h="2">
+  <img src="img/hero-night.jpg" alt="A castaway with a torch stands by a campfire and shack while zombies, a horned brute and a giant crab come up the beach" data-h="3">
+  <img src="img/hero-dawn.jpg" alt="" data-h="4" style="opacity:0">
+  <nav aria-label="Main"><a href="#day">Days</a><a href="#home">House</a><a href="#nights">Monsters</a><a href="#boat">Escape</a><a href="#play">Controls</a></nav>
+  <div class="name">
+    <h1>Dead Tide</h1>
+    <p>Survive a desert island where the monsters only come out at night.</p>
+    <a class="go" href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a>
+  </div>
+</header>
+<div class="bar"><div class="in">
+  <p id="say" aria-live="polite">Night. They walk out of the sea and head for your fire.</p>
+  <div>
+    <input type="range" id="hour" min="0" max="4" step="0.01" value="3" aria-label="Time of day on the beach">
+    <div id="times"><button data-t="0">Midday</button><button data-t="1">Late</button><button data-t="2">Dusk</button><button data-t="3" aria-pressed="true">Night</button><button data-t="4">Dawn</button></div>
+  </div>
+</div></div>
+
+<main>
+<section id="day" class="band"><div class="in">
+  <h2>You get about five and a half minutes of daylight</h2>
+  <p class="lead">You wash ashore with a flask of water, one meal, a basic axe and a torch. Watch your hunger and thirst, and be ready before the sun goes down.</p>
+  <div class="trio">
+    <div><img src="img/beach.jpg" alt="The castaway on the sand, facing a thick palm forest" loading="lazy"><h3>Gather from the forest</h3><p>Every tree gives 3 wood. Sheep give wool, boars give meat and hide, and tall grass gives fibre for sleeping mats and bandages.</p></div>
+    <div><img src="img/cave.jpg" alt="A castaway beside glowing lumps of gold in a cave" loading="lazy"><h3>Mine the three caves</h3><p>Make a pickaxe and follow the compass into the mountains for coal, copper and gold. The metal becomes armour, a lantern and a gold sword.</p></div>
+    <div><img src="img/car.jpg" alt="A red steam car with a tall chimney parked on the grass" loading="lazy"><h3>Build the steam car</h3><p>It’s the hardest thing on the island to make. It runs on coal, knocks down trees and runs over whatever is chasing you.</p></div>
+  </div>
+</div></section>
+
+<section id="home">
+  <div class="pic" id="pics"></div>
+  <div class="band"><div class="in">
+    <div><h2>Start with a shack, finish with a stronghold</h2></div>
+    <div><div id="lv" role="group" aria-label="House level"></div><p id="lvT" aria-live="polite"></p></div>
+  </div></div>
+</section>
+
+<section id="nights" class="band night"><div class="in">
+  <h2>Five things want you dead</h2>
+  <p class="lead">Night lasts a little over three minutes. A campfire keeps most of them back for a while, but if you leave the door open they will walk straight in.</p>
+  <div id="mobs"></div>
+</div></section>
+
+<section id="camp">
+  <img src="img/folk.jpg" alt="Two castaways talking on the beach beside a wrecked rowing boat" loading="lazy">
+  <div class="t"><h2>You won’t be alone for long</h2>
+  <p>Up to five survivors wash ashore. Each has a name, a personality and a mood, and each gets hungry and thirsty just like you.</p>
+  <p>Talk to them and share your food. They can gather supplies, stand guard, come exploring with you, or build huts and a wall until your two bases become one camp.</p></div>
+  <img src="img/camp.jpg" alt="A camp from above, with a stone house, huts, a campfire and a palisade wall" loading="lazy">
+</section>
+
+<section id="boat">
+  <img src="img/boat.jpg" alt="A finished red sailing boat on the sand at sunrise" loading="lazy">
+  <div class="band"><div class="in">
+    <h2>Build the boat and sail home</h2>
+    <p class="lead">The boat goes together on the beach in four parts.</p>
+    <ol>
+      <li><h3>Hull</h3><p>24 wood, 6 copper</p></li>
+      <li><h3>Mast</h3><p>12 wood, 8 fibre</p></li>
+      <li><h3>Sail</h3><p>8 wool, 6 fibre</p></li>
+      <li><h3>Supplies</h3><p>5 coconuts, 3 meals</p></li>
+    </ol>
+    <p>Then comes the catch. Only the high tide at dawn will float it, so you have one last night to live through.</p>
+  </div></div>
+</section>
+
+<section id="play" class="band night"><div class="in">
+  <div class="w"><h2>Play it in your browser</h2><p class="lead">There is nothing to install. It works with touch on an iPad or phone, or with a keyboard and mouse, and it saves your island on the device you play on.</p></div>
+  <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd></dl></div>
+  <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
+  <div class="w"><a class="go" href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a></div>
+</div></section>
+</main>
+<footer><div class="in"><span>Dead Tide</span><span>All pictures come from the game. The sea monsters are lit up so you can see them.</span></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
+// time of day
+const SAY=['Midday. The beach is yours. Chop, dig, build.','Late afternoon. Time to head back to camp.','Dusk. Light your torch and shut the door.','Night. They walk out of the sea and head for your fire.','Dawn. You made it. Now do it again.'];
+const hour=$('hour'),pics=all('[data-h]');let last=3;
+const setHour=()=>{const v=+hour.value,n=Math.round(v);
+ pics.forEach((e,i)=>e.style.opacity=i?Math.max(0,Math.min(1,v-i+1)):1);
+ $('top').classList.toggle('light',v<1.5||v>3.5);
+ if(n!==last){last=n;$('say').textContent=SAY[n]}
+ hour.setAttribute('aria-valuetext',SAY[n]);
+ all('#times button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n))};
+let anim=0;
+const glide=to=>{cancelAnimationFrame(anim);if(matchMedia('(prefers-reduced-motion:reduce)').matches){hour.value=to;return setHour()}
+ const from=+hour.value,t0=performance.now(),d=350+250*Math.abs(to-from);
+ const f=t=>{const k=Math.max(0,Math.min(1,(t-t0)/d));hour.value=from+(to-from)*k;setHour();if(k<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
+hour.addEventListener('input',()=>{cancelAnimationFrame(anim);setHour()});
+$('times').addEventListener('click',e=>{const b=e.target.closest('button');if(b)glide(+b.dataset.t)});
+setHour();
+// house levels
+const HOUSE=[['Wooden shack','21 wood, 6 stone, 4 fibre','A door that shuts. Brutes can smash it and crawlers can climb it.'],
+['Log cabin','40 wood, 10 fibre','Thick log walls and a porch.'],
+['Cottage','30 wood, 40 stone, 4 wool','A chimney and a lamp. Sleeping inside heals you fully.'],
+['Stone house','70 stone, 25 wood, 8 copper','Crawlers need three times as long to get in.'],
+['Two-storey house','60 stone, 50 wood, 18 copper, 8 wool','Survivors are happier living beside it.'],
+['Stronghold','100 stone, 60 wood, 26 copper, 10 gold','It has a tower, and it wounds anything that attacks it.']];
+$('pics').innerHTML=HOUSE.map((h,i)=>`<img src="img/house-${i}.jpg" alt="${h[0]} in a palm clearing" loading="lazy">`).join('');
+$('lv').innerHTML=HOUSE.map((h,i)=>`<button aria-label="Level ${i}: ${h[0]}">${i||'Shack'}</button>`).join('');
+const setLv=n=>{all('#pics img').forEach((e,i)=>{e.classList.toggle('on',i===n);e.setAttribute('aria-hidden',i!==n)});all('#lv button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ $('lvT').innerHTML=`<strong>${HOUSE[n][0]}</strong>${HOUSE[n][2]}<br><b>Costs ${HOUSE[n][1]}</b>`};
+all('#lv button').forEach((b,i)=>b.addEventListener('click',()=>setLv(i)));setLv(5);
+// monsters: health, speed and damage as set in the game
+const MOBS=[['zombie','Zombie',78,2.1,14,'Slow, and rarely alone.'],['crawler','Reef crawler',46,5.4,11,'Climbs your walls and drops in through the roof.'],['brute','Mire brute',240,2.8,34,'Smashes houses to pieces. Drops the old gears your car needs.'],
+['shark','Night shark',95,5,20,'Waits for anyone who swims after dark.'],['serpent','Sea serpent',210,4.4,30,'Hunts the deep water from the second night on.']];
+const max=k=>Math.max(...MOBS.map(m=>m[k]));
+$('mobs').innerHTML=MOBS.map(m=>`<div><img src="img/${m[0]}.jpg" alt="${m[1]}" loading="lazy"><h3>${m[1]}</h3><p>${m[5]}</p><dl>${[['Health',2],['Speed',3],['Damage',4]].map(([n,k])=>`<dt>${n}</dt><dd role="img" aria-label="${m[k]} of ${max(k)}"><i style="width:${m[k]/max(k)*100}%"></i></dd>`).join('')}</dl></div>`).join('');
+}
+</script>
+</body>
+</html>
