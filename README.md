@@ -2,8 +2,8 @@
 
 A 3D survival game that runs in the browser. Gather and build on a desert island by day, survive the zombies and monsters at night, and build a boat to escape.
 
-- Website: https://daviddef.github.io/AL---Dead-Tide/
-- Game: https://daviddef.github.io/AL---Dead-Tide/play/
+- Website: https://deadtide.defranceski.com/
+- Game: https://deadtide.defranceski.com/play/
 
 ## What is here
 
@@ -19,4 +19,4 @@ A 3D survival game that runs in the browser. Gather and build on a desert island
 
 To bring in newer builds from a folder that holds `dead-tide/` and `dead-tide-website/`, run `python3 publish.py <folder>` instead.
 
-GitHub Pages serves the root of the `main` branch. The game loads three.js from jsDelivr and its fonts from Google Fonts, so it needs an internet connection.
+GitHub Pages serves the root of the `main` branch. `CNAME` sets its address, so keep that file. The game loads three.js from jsDelivr and its fonts from Google Fonts, so it needs an internet connection.
