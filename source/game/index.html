@@ -67,7 +67,7 @@ svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
 #tags q{quotes:none;display:table;margin:0 auto 4px;padding:5px 10px;border-radius:10px;background:rgba(246,239,223,.94);color:#1d2b28;text-shadow:none}#tags q:empty,#tags [hidden]{display:none}
 #tags p{display:flex;gap:3px;width:84px;margin:3px auto 0}#tags p i{flex:1;height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}#tags u{display:block;height:100%;background:var(--c)}#tags small.need{color:#ff9d7a;font-weight:700}
 #tkH{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 14px}.dlg p.hint{margin:4px 0 0;font-size:16px;opacity:.85}#tkB button:disabled{opacity:.4}#tkH .stat{font-size:16px;margin:0}
-#talk h3{margin:12px 0 2px;font-size:18px}#tkP{margin:0 0 8px!important;font-size:16px;opacity:.85}#tkG{display:grid;grid-template-columns:repeat(auto-fill,54px);gap:6px}#tkG p{grid-column:1/-1;margin:0}
+#tkF{margin:12px 0 4px}#talk h3{margin:12px 0 2px;font-size:18px}#tkP{margin:0 0 8px!important;font-size:16px;opacity:.85}#tkG{display:grid;grid-template-columns:repeat(auto-fill,54px);gap:6px}#tkG p{grid-column:1/-1;margin:0}
 #tkM{color:#ffd98a}#tkS{font-size:21px;line-height:1.35;margin:12px 0!important}
 #tkB h3{margin:12px 0 8px;font-size:18px}#tkB .opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .screen{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:flex}
@@ -163,6 +163,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 
 <section id="talk" class="screen dlg" hidden><div>
   <h2 id="tkN"></h2><p id="tkM"></p><div id="tkH"></div><p id="tkS"></p>
+  <div id="tkF"></div>
   <h3>Give from your backpack</h3><p id="tkP"></p><div id="tkG" class="slots"></div>
   <div id="tkB"></div>
   <div class="row"><button class="go" id="tkX">Goodbye</button></div>
