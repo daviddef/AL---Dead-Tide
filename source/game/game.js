@@ -946,7 +946,7 @@ function stepAudio(dt) {
 }
 
 /* ---------- state ---------- */
-const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, made: {}, dig: 0, dug: {}, holes: [], relics: [], folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0 });
+const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, made: {}, dig: 0, dug: {}, holes: [], relics: [], folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0, lm: null, seen: '', found: [], rum: [], notes: [], goTo: null });
 let S = fresh(1), look = randomLook(), who = '', mode = 'load';   // modes: title, look, play, craft, paused, dead, ending, won
 const P = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, ground: true, swing: 0, cool: 0, hurt: 0, air: 100, top: 0, step: 0, moving: 0, sprint: false, roll: 0, rx: 0, rz: 0, back: false, safe: 0, charge: 0, held: false, counter: 0, combo: 0, comboT: -9, side: 1, perfT: 0, kick: 0, heavy: 0 };
 let freeze = 0, slowT = 0, corpses = [], detail = 0, fps = 0;
@@ -1051,6 +1051,7 @@ const PLAYER_R = .32;
 function movePlayer(dt) {
   if (P.ride) return rideKing(dt);
   if (P.car) return drive(dt);
+  if (P.fly) return fly(dt);
   const [ix, iz] = input.move(), mag = Math.min(1, Math.hypot(ix, iz)), wade = P.swim ? .8 : clamp((-.15 - P.y) / 1, 0, 1);
   P.sprint = mag > .1 && input.sprint() && S.stam > 1 && !P.tired;
   const sp = (P.sprint && !P.charge ? 6.2 : 3.7) * mag * (1 - wade * .55) * (P.charge ? .5 : 1), s = Math.sin(view.yaw), c = Math.cos(view.yaw), n = Math.hypot(ix, iz) || 1;
@@ -1064,6 +1065,7 @@ function movePlayer(dt) {
   if ( (P.ground && !P.wasSwim && h - heightAt(ox, oz) > Math.hypot(P.x - ox, P.z - oz) * (P.x > 500 ? 3 : 1.5) + .001)) { P.x = ox; P.z = oz; h = heightAt(ox, oz); }
   P.wasSwim = false; if (P.ground && P.y - h > Math.hypot(P.x - ox, P.z - oz) * 1.25 + .02) { P.ground = false; P.vy = 0; P.top = P.y; }
   if (P.ground && input.jump() && P.y > -.7 && P.roll <= 0) { P.vy = 5.6; P.ground = false; P.top = P.y; S.stam -= 6; }
+  { const j = input.jump(); if (!P.ground && j && !P.jWas && S.has.glider && P.x < 500 && (P.y - h > 1.5 || P.y - heightAt(P.x - Math.sin(view.yaw) * 6, P.z - Math.cos(view.yaw) * 6) > 1.9)) { P.jWas = j; return openGlider(); } P.jWas = j; }
   if (!P.ground) { P.vy -= 15 * dt; P.y += P.vy * dt; P.top = Math.max(P.top, P.y); if (P.y <= h) { P.y = h; P.ground = true; P.vy = 0; play(underfoot(), null, 1.3); if (P.top - h > .7) play('land', null, clamp((P.top - h) / 3, .3, 1)); landed(P.top - h); } }
   else P.y = h;
   P.moving = Math.hypot(P.vx, P.vz); if (P.moving > .4 && P.swing <= 0 && P.roll <= 0 && !P.charge) P.face = turn(P.face, Math.atan2(-P.vx, -P.vz), 1 - Math.exp(-dt * 12));
@@ -1073,7 +1075,7 @@ function movePlayer(dt) {
 /* ---------- dodging, heavy blows and the feel of a hit ---------- */
 const ROLL = .42, rise = (m, dx, dz) => Math.atan2(heightAt(m.x + dx * 1.3, m.z + dz * 1.3) - heightAt(m.x, m.z), 1.3);   // the slope a body falls onto
 function dodge() {                              // roll the way you are heading, or hop back when standing still
-  if (mode !== 'play' || P.car || P.ride || P.swim || !P.ground || P.roll > 0 || placing || P.swing > .75) return; if (P.tired || S.stam < 14) { play('tick', null, 1, .6); return pop('Out of breath'); }
+  if (mode !== 'play' || P.car || P.ride || P.fly || P.swim || !P.ground || P.roll > 0 || placing || P.swing > .75) return; if (P.tired || S.stam < 14) { play('tick', null, 1, .6); return pop('Out of breath'); }
   const [ix, iz] = input.move(), n = Math.hypot(ix, iz), s = Math.sin(view.yaw), c = Math.cos(view.yaw); P.back = n < .2;
   if (P.back) { P.rx = Math.sin(P.face); P.rz = Math.cos(P.face); } else { P.rx = (ix * c + iz * s) / n; P.rz = (-ix * s + iz * c) / n; P.face = Math.atan2(-P.rx, -P.rz); }
   P.roll = ROLL; P.safe = .34; P.charge = 0; pending = null; P.swing = 0; S.stam -= 14; play('swing', null, .7, .7); play(underfoot(), null, 1.4, .8); puff(P.x, P.y + .1, P.z, P.y < 2.4 ? '#d9c08c' : '#7d8a55', 7, { up: 1.4, sp: 1.6 });
@@ -1175,7 +1177,7 @@ function swim(dt, h) {
   const far = Math.hypot(P.x, P.z); if (far > 206) { P.x *= 206 / far; P.z *= 206 / far; say('The current is too strong out here'); }
   P.vx *= Math.exp(-dt * 5); P.vz *= Math.exp(-dt * 5); P.moving = Math.hypot(P.vx, P.vz); if (P.moving > .3 && P.swing <= 0) P.face = turn(P.face, Math.atan2(-P.vx, -P.vz), 1 - Math.exp(-dt * 7)); P.step += dt * (1.5 + P.moving * 1.6);
   if (P.y > FLOAT - .3 && P.moving > .8 && Math.random() < dt * 9) puff(P.x, 0, P.z, '#dff2f2', 2, { up: 1.3, sp: 1 }); if ((strokeT -= dt * (.6 + P.moving * .5)) < 0) { strokeT = 1; if (P.y > FLOAT - .55) play('stroke', null, P.moving > .8 ? 1 : .45); }
-  const under = P.y < FLOAT - .55; P.air = clamp((P.air ?? 100) + (under ? -4.2 : 45) * dt, 0, 100); if (under && Math.random() < dt * 3) puff(P.x, P.y + 1.3, P.z, '#d8f4f4', 1, { up: 1, g: -3, sp: .3, s: .05 });
+  const under = P.y < FLOAT - .55; P.air = clamp((P.air ?? 100) + (under ? relicHas(3) ? -2.1 : -4.2 : 45) * dt, 0, 100); if (under && Math.random() < dt * 3) puff(P.x, P.y + 1.3, P.z, '#d8f4f4', 1, { up: 1, g: -3, sp: .3, s: .05 });
   S.stam = clamp(S.stam + (P.sprint ? -9 : P.moving > .6 ? -1.6 : 5) * dt, 0, 100); if (S.stam <= 1) P.tired = true; if (S.stam > 25) P.tired = false;
   if (P.air <= 0 || S.stam <= 0) { S.hp -= dt * (P.air <= 0 ? 12 : 3); P.hurt = Math.max(P.hurt, .5); cause = `${who || 'You'} drowned`; }
 }
@@ -1187,7 +1189,7 @@ const pose2 = u => Math.sin(clamp(u / .75, 0, 1) * 3.14);
 function poseHero(dt) {
   hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.face;
   P.swing = Math.max(0, P.swing - dt * 2.6); hero.g.rotation.x = 0;
-  trail.visible = false; if (P.car) { poseDriver(hero, P.car, -.33, held); return showGear(false); }
+  trail.visible = false; if (P.fly) return poseFly(); if (P.car) { poseDriver(hero, P.car, -.33, held); return showGear(false); }
   if (P.swim) { poseSwim(); for (const k of HANDS) held[k].visible = held.now === k; held.torch.visible = false; held.lantern.visible = !!S.torch && has('lantern'); return showGear(true); }
   const u = 1 - P.swing, act = P.swing > 0, stab = held.now === 'spear' || held.now === 'cspear', arc = act ? (u < .3 ? lerp(0, 2.6, u / .3) : lerp(2.6, .2, smooth(.3, .62, u))) : 0;
   const run = clamp(P.moving / 5, 0, 1);
@@ -1778,7 +1780,7 @@ function stepSeaLife(dt) {
 let seaIn = 6;
 function stepSeaSpawns(dt) {                     // day or night, swimming draws them in
   if (!P.swim) { seaIn = Math.min(Math.max(seaIn, 4), 7); return; } if ((seaIn -= dt) > 0) return;
-  seaIn = rand(12, 20) / (isNight() ? 1.5 : 1); if (monsters.filter(m => m.sea).length < (isNight() ? 3 : S.day > 2 ? 2 : 1)) addSeaMonster();
+  seaIn = rand(12, 20) / (isNight() ? 1.5 : 1) * (relicHas(6) ? 2 : 1); if (monsters.filter(m => m.sea).length < (isNight() ? 3 : S.day > 2 ? 2 : 1)) addSeaMonster();
 }
 function addSeaMonster(want) {
   for (let i = 0; i < 40; i++) { const a = rand(6.28), d = rand(17, 26), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (heightAt(x, z) > -2.6 || Math.hypot(x, z) > 214) continue;
@@ -1838,7 +1840,7 @@ function swat() {
   else { say(pick(['Missed. It is laughing at you.', 'You slapped your own ear.', 'So close. Bzzzz.'])); play('hit', null, .5, 1.5); q.a = rand(6.28); q.t += 1.3; if (q.state === 'sip') { q.state = 'buzz'; q.sip = 0; q.st = rand(1.5, 3); } }
 }
 function hurtPlayer(d, m) {
-  if (mode !== 'play') return; if (P.car) d *= .5; S.hp -= d * (S.has.mail ? .42 : S.has.vest ? .65 : 1); P.hurt = 1; if (!calm) shake = .25; sfx.hurt(); const a = Math.atan2(P.z - m.z, P.x - m.x); P.vx += Math.cos(a) * 5; P.vz += Math.sin(a) * 5; cause = 'A ' + m.name + ' got ' + (who || 'you');
+  if (mode !== 'play') return; if (P.car) d *= .5; if (m.sea && relicHas(6)) d *= .5; S.hp -= d * (S.has.mail ? .42 : S.has.vest ? .65 : 1); P.hurt = 1; if (!calm) shake = .25; sfx.hurt(); const a = Math.atan2(P.z - m.z, P.x - m.x); P.vx += Math.cos(a) * 5; P.vz += Math.sin(a) * 5; cause = 'A ' + m.name + ' got ' + (who || 'you');
 }
 
 /* ---------- the Red Tide: a boss night on night 3 and every fourth night after ---------- */
@@ -1958,6 +1960,7 @@ function stepShock(dt) {                         // the ring that runs out from 
   else if (king?.st !== 'slam') kCirc.visible = false;
 }
 function hurtKing(o, d, far0) {                  // o is the part that was hit; from a distance the ribs stop most of it
+  if (S.truth) d *= 1.25;
   if (far0 && o.part === 'heart' && king?.st !== 'down') d *= .3;
   const k = king; if (!k || o.dead || k.st === 'die' || k.st === 'rise' || k.st === 'leave') return; const x = o.part === 'heart' ? o.x : P.x - Math.sin(P.face) * 1.4, z = o.part === 'heart' ? o.z : P.z - Math.cos(P.face) * 1.4, y = o.part === 'heart' ? o.y + 1 : P.y + 1; k.hot = 1;
   if (o.part === 'chain') { k.chain -= d; play('metal', { x, z }, 1.3, .7); puff(x, y, z, ['#ffe2a8', '#ffb52e', '#fff'], 14, { lit: 1, sp: 5, up: 4, s: .06, life: .5 }); if (k.chain <= 0) { k.chain = 0; setKing('down'); k.phase = 0; play('kingBreak', { x, z }, 1.3); play('kingRoar', k, .9, 1.2); pop('Chain broken'); say('Climb his arm and strike the heart!'); if (!calm) { shake = .5; slowT = .6; } } return; }
@@ -1994,7 +1997,7 @@ function stepRed(g, dt) {                        // g is game time, dt is real t
   if (day && S.t > .72 && !n && S.ebb !== S.day) { S.ebb = S.day; say('The sea is pulling back.'); play('kingUp', null, .5); }
   if (on && w !== waveWas) { waveWas = w; waveIn = 1.5; waveLeft = [9 + Math.min(8, S.day), 6 + Math.min(6, S.day >> 1), 99][w]; if (w < 2) { pop('Wave ' + (w + 1)); say(WAVES[w] + '.'); } play('kingHorn', null, 1); if (w === 2 && !king) raiseKing(); } if (!on) waveWas = -1;
   if (on && mode === 'play' && (!king || king.st !== 'die') && waveLeft > 0 && (waveIn -= g) < 0 && monsters.filter(m => !m.sea).length < (w === 2 ? 5 : 11)) { const t = w === 1 && Math.random() < .75 ? 'crawler' : w === 0 && Math.random() < .12 ? 'brute' : 'zombie'; if ((w === 1 ? spawnNear(t) : spawnShore(t))) waveLeft--; waveIn = w === 2 ? rand(8, 12) : rand(2.4, 4.6); }
-  if (king) { if (!on && king.st !== 'leave' && king.st !== 'die') { if (P.ride) letGo(true); setKing('leave'); say('The King walks back into the sea. He will return.'); S.kHp = undefined; } if (g > 0) stepKing(cine > 0 ? dt : g); }
+  if (king) { if (!on && king.st !== 'leave' && king.st !== 'die') { if (P.ride) letGo(true); setKing('leave'); say('The King walks back into the sea. He will return.'); S.kHp = undefined; } if (g > 0) stepKing(cine > 0 ? dt : watchT > 0 ? g * .15 : g); }
   stepShock(g); if (tideRing.t < .5) { tideRing.t += g; const u = tideRing.t / .5; tideRing.m.visible = u < 1; tideRing.m.scale.setScalar(Math.max(.1, tideRing.r * smooth(0, 1, u))); tideRing.m.material.opacity = .8 * (1 - u); }
   for (const f of burning) { f.t -= g; if ((f.n -= g) < 0 && !f.m.dead) { f.n = .5; hurtMonster(f.m, 7, 0, 0, 0); } if (!f.m.dead && Math.random() < g * 22) puff(f.m.x, f.m.y + rand(.4, 1.5), f.m.z, ['#ffb52e', '#ff6a1f'], 1, { lit: 1, up: 2, g: -1, s: .1 }); } burning = burning.filter(f => f.t > 0 && !f.m.dead);
   for (const b of built) { if (b.k === 'ballista') stepBallista(b, g); else if (b.k === 'bell') stepBell(b, g); }
@@ -2035,7 +2038,7 @@ const joined = (a, b, y) => { const m = b.clone().translate(0, y, 0), o = new TH
 buildGeo.ballista = joined(buildGeo.ballista0, ballHead, 1.12); buildGeo.bell = joined(buildGeo.bell0, bellHead, 2.2);
 
 /* ---------- gathering and using things ---------- */
-const NAMES = { shovel: 'Shovel', pick: 'Pickaxe', coal: 'Coal', copper: 'Copper', gold: 'Gold', cspear: 'Copper spear', gsword: 'Gold sword', bow: 'Bow', arrow: 'Arrows', farrow: 'Fire arrows', lantern: 'Lantern', stew: 'Stew', water: 'Water flask', axe: 'Basic axe', sharp: 'Sharp axe', spear: 'Spear', torch: 'Torch', wool: 'Wool', wood: 'Wood', stone: 'Stone', fibre: 'Fibre', fruit: 'Fruit', coconut: 'Coconut', gear: 'Old gear', meat: 'Raw meat', fish: 'Raw fish', cooked: 'Meal', hide: 'Hide', bandage: 'Bandage' };
+const NAMES = { glider: 'Glider', raft: 'Raft', shovel: 'Shovel', pick: 'Pickaxe', coal: 'Coal', copper: 'Copper', gold: 'Gold', cspear: 'Copper spear', gsword: 'Gold sword', bow: 'Bow', arrow: 'Arrows', farrow: 'Fire arrows', lantern: 'Lantern', stew: 'Stew', water: 'Water flask', axe: 'Basic axe', sharp: 'Sharp axe', spear: 'Spear', torch: 'Torch', wool: 'Wool', wood: 'Wood', stone: 'Stone', fibre: 'Fibre', fruit: 'Fruit', coconut: 'Coconut', gear: 'Old gear', meat: 'Raw meat', fish: 'Raw fish', cooked: 'Meal', hide: 'Hide', bandage: 'Bandage' };
 const STACK = { shovel: 1, water: 1, axe: 1, sharp: 1, spear: 1, pick: 1, cspear: 1, gsword: 1, bow: 1, lantern: 1, stew: 5, torch: 1, fruit: 10, coconut: 10, meat: 10, fish: 10, cooked: 10, bandage: 10 }, FLASK = 5, stackOf = k => STACK[k] || 20;
 const hasLight = () => has('torch') || has('lantern');
 const chestsNear = () => built.filter(b => b.k === 'chest' && Math.hypot(b.x - P.x, b.z - P.z) < 12);
@@ -2060,6 +2063,7 @@ const needs = () => Object.fromEntries(Object.entries(STAGES[S.stage].cost).map(
 const costText = c => Object.entries(c).map(([k, n]) => `${n} ${NAMES[k].toLowerCase()}`).join(', ');
 function findTarget() {
   if (P.car) return { o: P.car, x: P.car.x, z: P.car.z, kind: 'exit', label: P.car.fuel > 0 ? 'Get out' : 'Out of coal. Get out', bar: P.car.fuel / COAL_MAX, noRing: 1 };
+  if (P.fly) return P.fly === 'zip' ? null : { o: P, x: P.x, z: P.z, kind: 'off', label: flyLabel(), noRing: 1 };
   const fx = -Math.sin(view.yaw), fz = -Math.cos(view.yaw), hx = -Math.sin(P.face), hz = -Math.cos(P.face); let best = null, bs = 1e9;
   const test = (o, x, z, rad, range, t, bias = 0) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) - rad; if (d > range) return; const l = Math.hypot(dx, dz) || .01, a = Math.max((dx * fx + dz * fz) / l * .9, (dx * hx + dz * hz) / l); if (a < (d > 3.5 ? .72 : .1) && d > .5) return; const s = d - a * 1.3 + bias; if (s < bs) { bs = s; best = { o, x, z, ...t() }; } };
   if (P.ride) { const o = king?.part.heart; return P.ride.up || !o ? null : { o, x: o.x, z: o.z, kind: 'mob', label: 'Strike the heart', noRing: 1 }; }
@@ -2088,6 +2092,7 @@ function findTarget() {
   for (const c of caves) test(c, c.ex, c.ez, .8, 2.2, () => ({ kind: 'cave', label: 'Enter the cave' })); { const c = caveOf(P.x); if (c) test(c, c.exit.x, c.exit.z, .8, 2.6, () => ({ kind: 'leave', label: 'Leave the cave' }), .3); }
   for (const f of folk) if (!f.inn && P.x < 500) test(f, f.x, f.z, .3, 1.7, () => ({ kind: 'talk', label: f.met ? f.down ? 'Help ' + f.name : 'Talk to ' + f.name : 'Help the survivor' }), -.4);
   for (const m of mounds) if (m.m.visible) test(m, m.x, m.z, .5, 1.4, () => ({ kind: 'dig', label: has('shovel') ? ['Dig here', 'Dig up the bones', 'Dig out the crate'][m.kind] : 'Something is buried here. Craft a shovel', bar: m.work ? 1 - m.work / digStrokes() : null }), .1);
+  secretTargets(test);
   if (!S.looted) test(ruin, ruin.x, ruin.z, 1.7, 2, () => ({ kind: 'loot', label: 'Search the old chest' }));
   if (P.y < .2 && P.x < 500 && sea1) { let f0 = null, fd = 2.5; for (const f of sea1.fish) if (f.s.on) { const d = Math.hypot(f.x - P.x, f.wz - P.z, (f.wy - P.y - .9) * .5); if (d < fd) { fd = d; f0 = f; } } if (f0 && (!best || best.kind !== 'mob')) best = { o: f0, x: f0.x, z: f0.wz, kind: 'fish', label: 'Catch fish', noRing: 1 }; }
   if (!best && P.x < 500) for (const q of ponds) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 8.3 && P.y < q.y + .75) best = { o: q, x: q.x, z: q.z, kind: 'drink', label: 'Drink fresh water', noRing: 1 }; }
@@ -2098,7 +2103,7 @@ const axeKind = () => has('sharp') ? 'sharp' : has('axe') ? 'axe' : '', armed = 
 const weapon = () => armed(S.weapon) ? S.weapon : ['gsword', 'cspear', 'spear', 'sharp', 'axe', 'pick'].find(has) || '';
 function act() {
   if (P.cool > 0 || pending || P.roll > 0) return; if (placing) { P.cool = .4; return finishPlace(); }
-  const t = target; P.cool = .52;
+  const t = target; if (P.fly) { if (P.fly !== 'zip') stopFly(); return; } P.cool = .52;
   if (t?.kind === 'dig' && !has('shovel')) return say('Craft a shovel to dig here');
   if (!t || t.kind === 'mob' || t.kind === 'res' || t.kind === 'dig') {
     if (S.stam < 4) P.cool = .8; S.stam = Math.max(0, S.stam - 4);
@@ -2112,6 +2117,7 @@ function act() {
   else if (t.kind === 'fuel') { if (o.fuel > 360) say('The fire is well fed'); else if (count('wood') || count('coal')) { const w = count('wood') > 0; pay(w ? { wood: 1 } : { coal: 1 }); o.fuel = Math.min(400, o.fuel + (w ? 55 : 170)); play('ignite', o, .7); play('thunk', o, .7); puff(o.x, o.y + .5, o.z, '#ffb52e', 8, { lit: 1, g: 1 }); } else say('You need wood'); }
   if (t.kind === 'mend') { const c = t.cost || 1; if (count('wood') >= c) { pay({ wood: c }); const was = o.hp; o.hp = Math.min(o.max, Math.max(0, o.hp) + 40 * c); if (o.k === 'shelter' && was <= 0) setDoor(o, true); sfx.build(o); } else say('You need wood'); }
   if (t.kind === 'prop') { if (count('wood') >= 2) { pay({ wood: 2 }); o.frame = Math.min(frameOf(o), o.frame + frameOf(o) * .15); lean(o); sfx.build(o); } else say('You need 2 wood'); }
+  if (['place', 'idol', 'bottle', 'zip', 'board'].includes(t.kind)) return useSecret(t);
   if (t.kind === 'swat') return swat();
   if (t.kind === 'climb') return grabArm();
   if (t.kind === 'ballista') return fireBallista(o);
@@ -2211,7 +2217,7 @@ function addMounds() {                           // own random numbers, so the r
   for (const m of mounds) scene.remove(m.m); for (const q of holes) world.remove(q.m); mounds = []; holes = []; digAt = null; const R = rng(S.seed * 7 + 4242);
   for (let i = 0; i < 6000 && mounds.length < MOUNDS; i++) {
     const n = mounds.length, a = n < 5 ? spawn.a + (R() - .5) * .8 : R() * 6.283, l = Math.hypot(spawn.x, spawn.z), d = n < 5 ? l - 8 - R() * 45 : Math.sqrt(R()) * 185, x = Math.cos(a) * d, z = Math.sin(a) * d, h = heightAt(x, z);
-    if (h < 1.1 || h > 34 || slopeAt(x, z) > .45 || Math.hypot(x - spawn.x, z - spawn.z) < 7 || Math.hypot(x - boat.x, z - boat.z) < 6 || Math.hypot(x - ruin.x, z - ruin.z) < 5 || ponds.some(q => Math.hypot(q.x - x, q.z - z) < 11) || caves.some(c => Math.hypot(c.ex - x, c.ez - z) < 7) || mounds.some(m => Math.hypot(m.x - x, m.z - z) < 11)) continue;
+    if (h < 1.1 || h > 34 || slopeAt(x, z) > .45 || Math.hypot(x - spawn.x, z - spawn.z) < 7 || Math.hypot(x - boat.x, z - boat.z) < 6 || Math.hypot(x - ruin.x, z - ruin.z) < 5 || S.lm.some((q, i) => q && i < 9 && Math.hypot(x - q[0], z - q[1]) < (i === 4 ? 14 : 9)) || ponds.some(q => Math.hypot(q.x - x, q.z - z) < 11) || caves.some(c => Math.hypot(c.ex - x, c.ez - z) < 7) || mounds.some(m => Math.hypot(m.x - x, m.z - z) < 11)) continue;
     let ok = true; near(x, z, 4, c => { if (Math.hypot(c.x - x, c.z - z) < (c.rad || .4) + 1) ok = false; }); if (!ok) continue;
     const kind = n % 7 === 6 ? 2 : n % 3 === 1 ? 1 : 0, m = mesh(moundG[kind]); lieFlat(m, x, z, R() * 6.283); m.visible = false; scene.add(m); mounds.push({ i: n, x, z, kind, m, work: 0 });
   }
@@ -2280,6 +2286,10 @@ const RECIPES = [
   { id: 'spikes', name: 'Spikes', cost: { wood: 3, fibre: 1 }, build: 1, text: 'Wounds anything that attacks it' },
   { id: 'ballista', name: 'Ballista', cost: { wood: 16, stone: 6, fibre: 8 }, build: 1, text: 'Aims itself. Fire it with the big button, 1 wood a shot. Hurts even a giant' },
   { id: 'bell', name: 'Warning bell', cost: { wood: 6, copper: 3, fibre: 2 }, build: 1, text: 'Rings when monsters come near, and calls your people to defend it' },
+  { group: 'Ways to travel' },
+  { id: 'glider', name: 'Glider', cost: { wood: 6, fibre: 8, hide: 2 }, tool: 1, silk: 1, text: 'Jump off anything high, then jump again to open it' },
+  { id: 'raft', name: 'Raft', cost: { wood: 14, fibre: 8 }, tool: 1, sea: 1, text: 'Launch it from the beach. Sharks leave it alone' },
+  { group: 'Armour' },
   { id: 'vest', name: 'Hide vest', cost: { hide: 3, fibre: 4 }, tool: 1, text: 'Worn. Cuts damage by a third' },
   { id: 'mail', name: 'Copper armour', cost: { copper: 8, coal: 3, hide: 2 }, tool: 1, furn: 1, text: 'Worn. Cuts damage by more than half' },
   { group: 'Food, healing and carrying' },
@@ -2291,7 +2301,7 @@ const line = (a, b, z, n, r) => Array.from({ length: n }, (_, i) => [lerp(a, b, 
 const BUILD = { fire: { hp: 1e9, discs: [[0, .55]] }, wall: { hp: 130, discs: [[-.9, .42], [-.3, .42], [.3, .42], [.9, .42]] }, gate: { hp: 170, discs: [[-1.05, .2], [1.05, .2]] }, hut: { hp: 260, discs: [...line(-1, 1, -1.1, 4, .25), ...line(-1.1, 1.1, 0, 4, .25).flatMap(([z, r]) => [[-1.05, r, z], [1.05, r, z]])] }, spikes: { hp: 100, discs: [[-.7, .5], [0, .5], [.7, .5]] }, ballista: { hp: 220, discs: [[0, .6]] }, bell: { hp: 200, discs: [[-.55, .3], [.55, .3]] }, bed: { hp: 1e9, discs: [] }, mat: { hp: 1e9, discs: [] }, chest: { hp: 1e9, discs: [[0, .5]] }, furnace: { hp: 1e9, discs: [[0, .75]] }, barrel: { hp: 1e9, discs: [[0, .42]] }, post: { hp: 1e9, discs: [[0, .15]] },
   car: { hp: 400, discs: [[0, .8, -.85], [0, .8, 0], [0, .8, .85]] },
   shelter: { hp: 300, discs: [...line(-2.3, -.78, 2.1, 5, .2), ...line(.78, 2.3, 2.1, 5, .2), ...line(-2.3, 2.3, -2.1, 13, .2), ...line(-2.1, 2.1, 0, 12, .2).flatMap(([z, r]) => [[-2.3, r, z], [2.3, r, z]])] } };
-const lacks = r => r.up ? myHouse() ? '' : shacks().length ? 'Stand next to your house to upgrade it' : 'Build a wooden shack first' : r.furn && !built.some(b => b.k === 'furnace' && Math.hypot(b.x - P.x, b.z - P.z) < 8) ? 'Needs a furnace close by' : r.hot && !fires.some(f => f.fuel > 0 && Math.hypot(f.x - P.x, f.z - P.z) < 8) ? 'Needs a burning campfire close by' : '';
+const lacks = r => r.silk && !S.has.silk ? 'Needs silk. Find the crashed plane' : r.sea && !shoreAt() ? 'Stand on the beach to build it' : r.up ? myHouse() ? '' : shacks().length ? 'Stand next to your house to upgrade it' : 'Build a wooden shack first' : r.furn && Math.hypot(place3(7).x - P.x, place3(7).z - P.z) > 10 && !built.some(b => b.k === 'furnace' && Math.hypot(b.x - P.x, b.z - P.z) < 8) ? 'Needs a furnace close by' : r.hot && !fires.some(f => f.fuel > 0 && Math.hypot(f.x - P.x, f.z - P.z) < 8) ? 'Needs a burning campfire close by' : '';
 const owned = r => r.up ? !upGoal() : r.id === 'car' ? built.some(b => b.k === 'car') : r.tool ? !!S.has[r.id] : r.item && !r.many && (has(r.id) || r.id === 'spear' && has('cspear'));
 const ghostMat = new THREE.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: .5, depthWrite: false });
 function craft(r) {
@@ -2300,6 +2310,7 @@ function craft(r) {
   if (r.build && P.car) return say('Get out of the car first');
   if (r.build) { close(); placing = { r, m: new THREE.Mesh(buildGeo[r.id], ghostMat) }; scene.add(placing.m); say(touching ? 'Aim, then tap the hammer to place it' : 'Click to place, Q to cancel'); touchUI(); return; }
   pay(r.cost); noteMade(r.id); sfx.craft(); if (['shovel', 'pick', 'cspear', 'sword', 'mail', 'lantern', 'sharp'].includes(r.id)) sfx.metal(); if (r.tool) { S.has[r.id] = 1; if (r.id === 'vest' || r.id === 'mail') dress(); if (r.id === 'bag') { fitPack(); dress(); } } else { give({ [r.id]: r.many || 1 }); if (WEAPON[r.id] && r.id !== 'pick' && r.id !== 'shovel' && r.id !== 'bow') S.weapon = held.now = r.id; } hudDirty = true;
+  if (r.id === 'raft') launchRaft();
   say(r.name + ' made'); drawCraft(); touchUI(); save();
 }
 function stepPlacing() {
@@ -2353,6 +2364,7 @@ function showBoat() { boatG.parts.forEach((m, i) => m.visible = i <= S.stage); }
 
 /* ---------- HUD and menus ---------- */
 const ICON = {
+  lamp: 'M9 1h6l1 4H8zM9 6h6v4H9zM8 11h8l2 12H6zM0 5l6 1.500v2L0 10zM24 5l-6 1.500v2l6 1.500z', plane: 'M11 2c0-2 2-2 2 0v6l9 5v3l-9-3v6l3 2v2l-4-1-4 1v-2l3-2v-6l-9 3v-3l9-5z', temple: 'M9 2h6v4h3v5h3v6h2v5h-8v-6H9v6H1v-5h2v-6h3V6h3z', mast: 'M11 8h2l5 15h-2.500l-1.200-4H9.700l-1.200 4H6zM10.400 16h3.200L12 11zM12 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6.500 1L8 2.300a4 4 0 0 0 0 5.400L6.500 9a6 6 0 0 1 0-8zM17.500 1a6 6 0 0 1 0 8L16 7.700a4 4 0 0 0 0-5.400z', whale: 'M2 12c0-4 4-6 8-6 5 0 8 3 9 7 1-2 0-4-2-5 3-1 5-1 6 0-1 5-3 11-10 11C6 19 2 17 2 12zM6 10.500a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z', flame: 'M13 1c1 4 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 3-9zM12 13c-2 2-3 3-3 5a3 3 0 0 0 6 0c0-2-1-3-3-5z', ask: 'M7 8c0-4 2-6 5-6s5.500 2 5.500 5c0 4-4 4.500-4 8h-3c0-5 4-5 4-8 0-1.200-1-2-2.400-2S10 6 10 8zM10.300 17.500h3.400V21h-3.400z', bottle: 'M10 1h4v6c3 1 4 3 4 6v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8c0-3 1-5 4-6zM9 14v5h6v-5z', raft: 'M2 14h20v3H2zM2 18h20v3H2zM11 1h2v12h-2zM14 2l6 9h-6z', watch: 'M10 0h4v3h-1v1a10 10 0 1 1-2 0V3h-1zM12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM11 9h2v5l3 2-1 1.700-4-2.700z', star: 'M12 1l3.300 7.200 7.700.900-5.700 5.300 1.500 7.700L12 18.300 5.200 22.100l1.500-7.700L1 9.100l7.700-.900z', glider: 'M12 4l11 9-7-1.500-4 2.500-4-2.500L1 13zM11 15h2l1 6h-4z',
   farrow: 'M2 22l1-3L13 9l2 2L5 21zM17 1c1 2 5 4 5 7.500a4.500 4.500 0 0 1-9 0C13 6 16 4 17 1z', ballista: 'M11 2h2v5c4 0 7 2 9 6l-2 1c-2-3-4-4-7-4v5l5 7h-3l-3-4-3 4H6l5-7v-5c-3 0-5 1-7 4l-2-1c2-4 5-6 9-6z', bell: 'M11 1h2v2c4 1 6 4 6 8v5l2 3H3l2-3v-5c0-4 2-7 6-8zM9 20h6a3 3 0 0 1-6 0z',
   roll: 'M12 4a8 8 0 1 1-7.7 5.800l2.900.800A5 5 0 1 0 12 7v3.500L6.500 5.800 12 1z', 
   list: 'M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z',
@@ -2371,8 +2383,8 @@ let hudDirty = true, touching = isTouch, says = [];
 function say(t) { says = says.filter(x => x.isConnected); if (says.length && says.at(-1).textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('toast').append(p); says.push(p); if (says.length > 3) says.shift().remove(); setTimeout(() => p.remove(), 3400); }
 const slotHTML = (s, i, on) => s ? `<button data-i="${i}" class="${FOOD[s.k] ? 'eat' : ''}${on ? ' on' : ''}" aria-label="${NAMES[s.k]}, ${s.n}">${icon(s.k)}${s.k === 'water' ? `<b>${s.n}/${FLASK}</b>` : stackOf(s.k) > 1 ? `<b>${s.n}</b>` : ''}</button>` : `<button data-i="${i}" class="none" aria-label="Empty space"></button>`;
 // The bottom bar can show the pack or the things you craft most. Slots keep their place while the bar is open, so a tap never lands on something that just moved.
-const STARTERS = ['fire', 'spear', 'shovel', 'pick', 'mat', 'bandage', 'shelter', 'chest', 'arrow', 'bow', 'wall', 'bed', 'furnace', 'sharp', 'spikes', 'gate', 'stew', 'vest', 'barrel', 'post', 'bag', 'ballista', 'bell', 'farrow', 'lantern', 'cspear', 'mail', 'gsword', 'house', 'car'];
-const SHORT = { ballista: 'Ballista', bell: 'Bell', farrow: 'Fire arrows', fire: 'Fire', pick: 'Pickaxe', mat: 'Mat', shelter: 'Shack', chest: 'Chest', arrow: 'Arrows', wall: 'Wall', sharp: 'Axe', vest: 'Vest', barrel: 'Barrel', post: 'Post', bag: 'Big pack', cspear: 'Spear', mail: 'Armour', gsword: 'Sword', house: 'Upgrade', car: 'Car' };
+const STARTERS = ['fire', 'spear', 'shovel', 'pick', 'mat', 'bandage', 'shelter', 'chest', 'arrow', 'bow', 'wall', 'bed', 'furnace', 'sharp', 'spikes', 'gate', 'stew', 'vest', 'barrel', 'post', 'bag', 'ballista', 'bell', 'farrow', 'lantern', 'cspear', 'mail', 'gsword', 'glider', 'raft', 'house', 'car'];
+const SHORT = { glider: 'Glider', raft: 'Raft', ballista: 'Ballista', bell: 'Bell', farrow: 'Fire arrows', fire: 'Fire', pick: 'Pickaxe', mat: 'Mat', shelter: 'Shack', chest: 'Chest', arrow: 'Arrows', wall: 'Wall', sharp: 'Axe', vest: 'Vest', barrel: 'Barrel', post: 'Post', bag: 'Big pack', cspear: 'Spear', mail: 'Armour', gsword: 'Sword', house: 'Upgrade', car: 'Car' };
 let craftBar = false, barIds = [], barHTML = '';
 const recipe = id => RECIPES.find(r => r.id === id), noteMade = id => { S.made[id] = (S.made[id] || 0) + 1; };
 function fillBar(fresh1) {
@@ -2405,7 +2417,7 @@ let barT = 0; const cx = $('compass').getContext('2d'); let pathCache = {};
 function drawHud() {
   for (const [k] of STATS) { const e = $('s-' + k); const v = k === 'air' ? P.air : S[k]; e.querySelector('i').style.width = v + '%'; e.classList.toggle('low', v < 22 && k !== 'stam'); if (k === 'air') e.hidden = v > 99; }
   if (craftBar && perf > barT) { barT = perf + .4; hudDirty = true; } if (hudDirty) drawInv(); const hr = Math.floor(S.t * 24), mi = Math.floor(S.t * 144 % 6) * 10;
-  $('when').textContent = `Day ${S.day}, ${hr}:${String(mi).padStart(2, '0')}`; const [a, b] = goal(); $('g1').textContent = a; $('g2').textContent = b;
+  $('when').textContent = `Day ${S.day}, ${hr}:${String(mi).padStart(2, '0')}`; const [a, b] = goal(); $('g1').textContent = a; $('g2').textContent = b; { const t = king ? '' : trail3(), e = $('g3'); if (e.textContent !== t) e.textContent = t; } drawPowers();
   $('aimT').textContent = P.charge > .4 ? 'Let go to strike' : placing ? (placing.ok ? 'Place ' + placing.r.name.toLowerCase() : 'No room here') : target ? target.label : ''; const bar = !placing && target?.bar; $('aimB').hidden = bar == null || bar === false; if (bar) $('aimB').firstChild.style.width = bar * 100 + '%';
   $('fx').style.opacity = clamp(P.hurt * .8 + (S.hp < 30 ? .35 + Math.sin(perf * 5) * .1 : 0), 0, 1);
   const c = $('compass'), w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h);
@@ -2415,7 +2427,7 @@ function drawHud() {
   const mark = (k, col, tx, tz) => { const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz); if (d < 4) return; const x = X(Math.atan2(-dx, -dz)); if (x == null) return; cx.save(); cx.globalAlpha = Math.max(.25, fade(x)); cx.translate(x - 8, 19); cx.scale(.68, .68); cx.fillStyle = col; cx.fill(pathCache[k] ||= new Path2D(ICON[k]), 'evenodd'); cx.restore(); };
   const inC = caveOf(P.x); if (inC) { mark('cave', '#e9f7ff', inC.exit.x, inC.exit.z); cx.globalAlpha = 1; return; }
   const nc = caves.reduce((a, b) => Math.hypot(a.ex - P.x, a.ez - P.z) < Math.hypot(b.ex - P.x, b.ez - P.z) ? a : b); mark('cave', '#d9c2ff', nc.ex, nc.ez);
-  const q = ponds.reduce((a, b) => Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b); mark('drop', '#6fd6f5', q.x, q.z); { const m = has('shovel') && nearMound(); if (m) mark('shovel', '#e8b878', m.x, m.z); } mark('boat', '#ffb52e', boat.x, boat.z); if (!S.looted) mark('chest', '#f6efdf', summit.x, summit.z); for (const f of folk) mark('person', !f.met || f.down ? '#ff7d8f' : needy(f) ? '#ffb52e' : f === folk[S.track] ? '#ffffff' : '#a9c4bd', f.x, f.z); { const b = built.find(b => b.k === 'car'); if (b) mark('car', '#ff9a58', b.x, b.z); } if (S.site) mark('camp', '#9be08a', S.site.x, S.site.z); const camp = built.find(b => b.k === 'shelter') || built.find(b => b.k === 'bed') || fires.filter(f => !f.theirs).at(-1); if (camp) mark('shelter', '#ff8a70', camp.x, camp.z);
+  const q = ponds.reduce((a, b) => Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b); mark('drop', '#6fd6f5', q.x, q.z); { const m = has('shovel') && nearMound(); if (m) mark('shovel', '#e8b878', m.x, m.z); } mark('boat', '#ffb52e', boat.x, boat.z); if (S.raft && !P.fly) mark('raft', '#8fe0ea', S.raft.x, S.raft.z); if (S.goTo) { const q = placeAt(S.goTo); mark('star', '#ff9a58', q.x, q.z); } else if (relicHas(0)) { const q = nearSecret(); if (q) mark('star', '#ffe08a', q.x, q.z); } if (!S.looted) mark('chest', '#f6efdf', summit.x, summit.z); for (const f of folk) mark('person', !f.met || f.down ? '#ff7d8f' : needy(f) ? '#ffb52e' : f === folk[S.track] ? '#ffffff' : '#a9c4bd', f.x, f.z); { const b = built.find(b => b.k === 'car'); if (b) mark('car', '#ff9a58', b.x, b.z); } if (S.site) mark('camp', '#9be08a', S.site.x, S.site.z); const camp = built.find(b => b.k === 'shelter') || built.find(b => b.k === 'bed') || fires.filter(f => !f.theirs).at(-1); if (camp) mark('shelter', '#ff8a70', camp.x, camp.z);
   cx.globalAlpha = 1;
 }
 function drawCraft() {
@@ -2426,7 +2438,7 @@ let chest = null, sel = -1;
 function drawBag() {
   const s = S.pack[sel]; $('bagT').textContent = chest ? 'Chest' : 'Backpack'; $('bagP').textContent = chest ? 'Tap a stack to move it between your backpack and the chest.' : s ? NAMES[s.k] + '. Tap another space to move it there.' : 'Tap something to use, move or drop it. The top row is the one you see while playing.';
   $('bagD').textContent = has('shovel') || S.dig ? digLine() : ''; $('bagD').hidden = !!chest || !(has('shovel') || S.dig); $('packG').innerHTML = S.pack.map((x, i) => slotHTML(x, i, !chest && i === sel)).join(''); $('chestW').hidden = !chest; if (chest) $('chestG').innerHTML = chest.items.map((x, i) => slotHTML(x, i)).join('');
-  $('bagUse').hidden = !!chest || !s || !FOOD[s.k]; $('bagDrop').hidden = !!chest || !s;
+  $('bagR').hidden = !!chest || !S.relics.length; $('bagR').innerHTML = relicLines(); $('bagUse').hidden = !!chest || !s || !FOOD[s.k]; $('bagDrop').hidden = !!chest || !s;
 }
 function shift(from, to, i) { const s = from[i]; if (!s) return; const left = stow(to, s.k, s.n); if (left === s.n && s.n) say('No space'); if (left) s.n = left; else from[i] = null; sfx.take(); hudDirty = true; drawBag(); }
 $('packG').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; if (chest) shift(S.pack, chest.items, +b.dataset.i); else { const i = +b.dataset.i; if (sel >= 0 && sel !== i && S.pack[sel]) { [S.pack[sel], S.pack[i]] = [S.pack[i], S.pack[sel]]; sel = -1; hudDirty = true; play('tick', null, 1.4); } else sel = sel === i ? -1 : i; drawBag(); } });
@@ -2434,16 +2446,16 @@ $('chestG').addEventListener('click', e => { const b = e.target.closest('[data-i
 $('bagUse').addEventListener('click', () => { const s = S.pack[sel]; if (s) eat(s.k); drawBag(); });
 $('bagDrop').addEventListener('click', () => { const s = S.pack[sel]; if (!s) return; addDrop(s.k, s.n, P.x + rand(-1, 1), P.z + rand(-1, 1)); S.pack[sel] = null; hudDirty = true; play('land', null, .5); drawBag(); });
 $('bagX').addEventListener('click', () => close());
-const SCREENS = { bag: 'bag', title: 'title', look: 'look', craft: 'craft', paused: 'paused', dead: 'dead', won: 'won', talk: 'talk', people: 'people' };
+const SCREENS = { bag: 'bag', title: 'title', look: 'look', craft: 'craft', paused: 'paused', dead: 'dead', won: 'won', talk: 'talk', people: 'people', map: 'map', note: 'note' };
 function show(m) {
-  mode = m; for (const s in SCREENS) $(SCREENS[s]).hidden = s !== m; $('hud').hidden = !['play', 'craft', 'rest', 'bag', 'talk', 'people'].includes(m); $('fx').style.opacity = 0;
-  $('keys').hidden = touching; if (m !== 'play') { input.clear(); if (document.pointerLockElement) document.exitPointerLock(); } touchUI(); if (m === 'craft') drawCraft(); if (m === 'people') drawPeople(); if (m === 'bag') drawBag(); else sel = -1; if (m === 'play') canvas.focus({ preventScroll: true });
+  mode = m; for (const s in SCREENS) $(SCREENS[s]).hidden = s !== m; $('hud').hidden = !['play', 'craft', 'rest', 'bag', 'talk', 'people', 'map', 'note'].includes(m); $('fx').style.opacity = 0;
+  $('keys').hidden = touching; if (m !== 'play') { input.clear(); if (document.pointerLockElement) document.exitPointerLock(); } touchUI(); if (m === 'craft') drawCraft(); if (m === 'people') drawPeople(); if (m === 'map') drawMap(); if (m === 'bag') drawBag(); else sel = -1; if (m === 'play') canvas.focus({ preventScroll: true });
 }
 const close = () => { show('play'); lock(); };
 function touchUI() { $('touch').hidden = !touching || mode !== 'play'; $('bTorch').hidden = !hasLight(); $('bTorch').classList.toggle('on', !!S.torch); $('bCancel').hidden = !placing; $('bCraft').hidden = $('bBag').hidden = $('bRoll').hidden = !!placing; actIcon = ''; }
 let chWas = 0, actIcon = ''; $('bJump').innerHTML = icon('jump'); $('bRoll').innerHTML = icon('roll'); $('bCraft').innerHTML = icon('hammer'); $('bBag').innerHTML = icon('bag'); $('bTorch').innerHTML = icon('torch'); $('bCancel').innerHTML = icon('x'); $('pause').innerHTML = icon('pause'); $('bFolk').innerHTML = icon('person');
-function drawAct() { const ch = P.charge > .4 ? 1 : P.charge / .4, q = Math.round(ch * 20); if (q !== chWas) { chWas = q; $('bAct').style.boxShadow = q ? `0 0 0 ${3 + q * .35}px rgba(255,181,46,${.25 + q * .035})` : ''; } const k = placing ? 'hammer' : !target || target.kind === 'mob' ? weapon() || 'hand' : target.kind === 'res' && TYPES[target.o.type].tool ? (rocky(target.o.type) && has('pick') ? 'pick' : 'axe') : { dig: 'shovel', fish: 'fish', cave: 'cave', leave: 'cave', door: 'shelter', furn: 'furnace', barrel: 'drop', drink: 'drop', cook: 'food', fuel: 'wood', sail: 'boat', boat: 'hammer', chest: 'chest', loot: 'chest', mend: 'hammer', prop: 'hammer', carfit: 'hammer', carfix: 'hammer', drive: 'car', exit: 'x', talk: 'talk', rest: 'bed' }[target.kind] || 'hand'; if (k !== actIcon) $('bAct').innerHTML = icon(actIcon = k); }
-function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold it in a fight to wind up a heavy blow'], ['Red Tide', 'on night 3 and every fourth night after, a giant comes. Dodge the marked ground, break the chain on the wrist that hits it, climb the arm and strike the heart'], ['Roll button', 'dodge. Roll just as a monster strikes to slow time and hit back harder'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'switch the bottom bar between your backpack and crafting. Tap All for the full list'], ['Person', 'find anyone who has washed ashore'], ['Shovel', 'tap it in your backpack to hold it, then the big button digs anywhere'], ['Backpack', 'open it with the round button. Tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack. Hold it in a fight for a heavy blow'], ['R', 'roll. Roll just as a monster strikes to slow time and hit back harder'], ['C', 'switch the bottom bar to crafting, then 1 to 7 makes things. Tab opens the full list'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['Shovel', 'pick it from your backpack, then click to dig anywhere'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+function drawAct() { const ch = P.charge > .4 ? 1 : P.charge / .4, q = Math.round(ch * 20); if (q !== chWas) { chWas = q; $('bAct').style.boxShadow = q ? `0 0 0 ${3 + q * .35}px rgba(255,181,46,${.25 + q * .035})` : ''; } const k = placing ? 'hammer' : !target || target.kind === 'mob' ? weapon() || 'hand' : target.kind === 'res' && TYPES[target.o.type].tool ? (rocky(target.o.type) && has('pick') ? 'pick' : 'axe') : { dig: 'shovel', fish: 'fish', cave: 'cave', leave: 'cave', door: 'shelter', furn: 'furnace', barrel: 'drop', drink: 'drop', cook: 'food', fuel: 'wood', sail: 'boat', boat: 'hammer', chest: 'chest', loot: 'chest', mend: 'hammer', prop: 'hammer', carfit: 'hammer', carfix: 'hammer', drive: 'car', exit: 'x', off: 'x', board: 'raft', bottle: 'bottle', talk: 'talk', rest: 'bed' }[target.kind] || 'hand'; if (k !== actIcon) $('bAct').innerHTML = icon(actIcon = k); }
+function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold it in a fight to wind up a heavy blow'], ['Red Tide', 'on night 3 and every fourth night after, a giant comes. Dodge the marked ground, break the chain on the wrist that hits it, climb the arm and strike the heart'], ['Roll button', 'dodge. Roll just as a monster strikes to slow time and hit back harder'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'switch the bottom bar between your backpack and crafting. Tap All for the full list'], ['Compass', 'tap it to open the map and your journal'], ['Person', 'find anyone who has washed ashore'], ['Shovel', 'tap it in your backpack to hold it, then the big button digs anywhere'], ['Backpack', 'open it with the round button. Tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack. Hold it in a fight for a heavy blow'], ['R', 'roll. Roll just as a monster strikes to slow time and hit back harder'], ['C', 'switch the bottom bar to crafting, then 1 to 7 makes things. Tab opens the full list'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['Shovel', 'pick it from your backpack, then click to dig anywhere'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 
 // character screen
 let lookBack = 'new', spin = 0;
@@ -2455,6 +2467,324 @@ $('opts').addEventListener('click', e => { const b = e.target.closest('button');
 $('dice').addEventListener('click', () => { look = randomLook(); drawLook(); dress(); });
 $('who').addEventListener('input', e => who = e.target.value.trim());
 $('begin').addEventListener('click', () => { store('deadtide-look', { look, who }); audioOn(); if (lookBack === 'new') { startNew(); } else { show('play'); lock(); } });
+
+/* ---------- secrets of the island: landmarks, story, map, treasures and ways to travel ---------- */
+const PLACES = [
+  { id: 'light', name: 'The old lighthouse', icon: 'lamp', r: 30, act: () => S.light ? 'Look out from the lighthouse' : 'Relight the lamp (4 wood, 3 coal, 1 copper)', cost: { wood: 4, coal: 3, copper: 1 } },
+  { id: 'plane', name: 'The crashed plane', icon: 'plane', r: 24, act: () => 'Search the wreck' },
+  { id: 'ship', name: 'The sunken ship', icon: 'boat', r: 26, act: () => 'Open the captain’s chest' },
+  { id: 'tunnel', name: 'The smugglers’ tunnel', icon: 'cave', r: 14, act: () => 'Go down the tunnel' },
+  { id: 'temple', name: 'The jungle temple', icon: 'temple', r: 28, act: () => 'Open the temple chest' },
+  { id: 'mast', name: 'The radio mast', icon: 'mast', r: 26, act: () => S.radio ? 'Read the logbook again' : 'Repair the radio (3 copper, 4 fibre)', cost: { copper: 3, fibre: 4 } },
+  { id: 'whale', name: 'The whale graveyard', icon: 'whale', r: 28, act: () => 'Search the bones' },
+  { id: 'vent', name: 'The volcano vent', icon: 'flame', r: 26, act: () => 'Pick through the hot rocks' }
+];
+const NOTES = {
+  b0: ['A message in a bottle', 'To whoever is washed up here next.\n\nBury nobody below the tide line. They do not stay buried. Go to the lighthouse and light it if you can. It was never there for the ships.\n\nIda Marsh, lighthouse keeper, 1911', ['light']],
+  b1: ['A stained page', 'The company dug for salt and found a chain, each link as thick as a man. The foreman had it cut and sold the iron.\n\nThat night the whole crew of the ferry walked up the beach. The ferry sank in March.\n\nLook at the carvings in the jungle. Somebody knew.', ['temple', 'vent']],
+  b2: ['A captain’s last letter', 'We are the Meridian, eleven souls, going down in sight of land. The whales came ashore ahead of us, every one, as if something had frightened them out of the water.\n\nMy chest is on the deck. You are welcome to it.', ['ship', 'whale']],
+  b3: ['A pilot’s note', 'Engine gone, put her down in the trees. There is a radio mast on the mountain and it still has a voice in it. I heard it say my name.\n\nThe silk in the wreck is good. If I had two arms I would build wings and go.\n\nRuth Calder, 1974', ['plane', 'mast']],
+  b4: ['A smuggler’s receipt', 'Twelve crates through the hole, in at one side of the island and out at the other before the dogs had their boots on.\n\nThe lads will not go down after dark now. They say there is something in there that breathes when the tide does.', ['tunnel']],
+  b5: ['A new bottle, still dry', 'There is a light across the water from my island. I have been signalling it every night for a year and last night somebody signalled back.\n\nIt was you, wasn’t it? Please say it was you.', []],
+  light: ['The keeper’s log', '3 March. The company has ordered the lamp put out to save oil. I told them what it is for. They laughed.\n\n4 March. Dark. He is moving under the water.\n\n5 March. The drowned came to the door and asked me, very politely, to leave it dark.', []],
+  plane: ['The flight recorder', '“There’s someone standing in the sea. No, not wading. Standing. He’s as tall as the... turn, turn, turn.”\n\nThe parachute silk is still packed. It would make a fine pair of wings.', []],
+  ship: ['The Meridian’s log', 'Every name on the crew list has been crossed out in the same wet hand. Under the last one somebody has written: HE COUNTS US.\n\nAnyone who drowns here belongs to him.', []],
+  tunnel: ['Scratched on the tunnel wall', 'He was a king once. His own people chained him under the sea, and he let them, because he knew they would forget why.\n\nThree things hold him: a light to watch him, a bell to wake the living, a fire to keep the iron hot.', []],
+  temple: ['The temple carving', 'A king wades into the sea with a chain on each wrist. Behind him his people hold up a lamp, a bell and a burning mountain.\n\nIn the last picture the people are gone, and the king is looking at you.', []],
+  mast: ['The operator’s logbook', 'All stations quiet since Tuesday. One voice left on the short wave, very young, on another island. Calls itself Wren.\n\nIf you mend this set, talk to her. She has been alone a long time.', []],
+  whale: ['Cut into a rib', 'They were not hunted. They swam until there was no more sea.\n\nThe oldest one has a tooth missing, taken clean out, and a line of tally marks where it was. Forty one.', []],
+  vent: ['On a company helmet', 'Hot enough to weld a link as thick as a man. We could mend the chain here. The foreman will not hear of it.\n\nIf you are reading this and he is walking, break the iron he still wears. It is the only thing that hurts him.', []],
+  r0: ['Radio: a voice', '“Hello? Oh. Oh, you’re real.\n\nI’m Wren. I’m on Ash Key, I think I can see your island when the air is clear. Don’t switch off. I’ll call you every day, all right? Every day.”', []],
+  r1: ['Radio: Wren, second call', '“Do yours only come at night too? Mine wait in the shallows until the sun goes. I used to know some of them.\n\nI count them in. It’s always the same number. When one of mine dies there’s one more the next night.”', []],
+  r2: ['Radio: Wren, third call', '“I found the salt company’s maps. There were seven islands. Seven lighthouses. They put every lamp out in the same week.\n\nYours is the only one I’ve ever seen lit.”', []],
+  r3: ['Radio: Wren, fourth call', '“Last night the sea here went red and a giant walked out of it. But you had one too, didn’t you? The same night. I heard yours over the radio.\n\nSo there’s more than one king.”', []],
+  r4: ['Radio: Wren, last call', '“My batteries are nearly gone, so listen. When your boat is finished don’t sail for home. Home put the lamps out.\n\nSail east. Bring a light. I’ll be the one waving.”', []]
+};
+const NOTE_IDS = Object.keys(NOTES);
+const POWERS = [
+  'Shows the nearest secret as a star on your compass',
+  'Pulls you back from death once a day',
+  'Ring it once a day to drive off every monster on land',
+  'Your breath lasts twice as long underwater',
+  'You see twice as far when the map draws itself',
+  'Slows everything but you for three seconds',
+  'Sharks and serpents come less often and bite half as hard',
+  'Hunger and thirst come a third more slowly'
+];
+const relicHas = i => S.relics.includes(i);
+let marksG = null, bottles = [], lampG = null, beamG = null, lavaL = null, idols = [], templeDoor = null, mastLamp = null, zipLine = null, watchT = 0, gliderM = null, raftM = null, seenAt = 0, smoke = [], smokeTex = null, stoneT = 0, mapBase = null, mapSeed = null, noteBack = 'play', mapHits = [];
+const SEEN = 55, SCELL = 8; let seen = new Uint8Array(SEEN * SEEN);
+const packSeen = () => { let s = ''; for (let i = 0; i < seen.length; i += 4) s += (seen[i] | seen[i + 1] << 1 | seen[i + 2] << 2 | seen[i + 3] << 3).toString(16); return s; };
+const openSeen = s => { seen = new Uint8Array(SEEN * SEEN); for (let i = 0; i < (s || '').length; i++) { const v = parseInt(s[i], 16); for (let k = 0; k < 4; k++) if (v >> k & 1 && i * 4 + k < seen.length) seen[i * 4 + k] = 1; } };
+const local = (o, x, z) => [o.x + x * Math.cos(o.a) + z * Math.sin(o.a), o.z - x * Math.sin(o.a) + z * Math.cos(o.a)];
+const place3 = i => { const q = S.lm[i]; return { x: q[0], z: q[1], a: q[2] }; };
+
+/* models, made the first time they are needed */
+const LG = {}, lgeo = (k, f) => LG[k] ||= f();
+function shipHull(inside) {
+  const g = new THREE.PlaneGeometry(1, 1, 30, 14), p = g.attributes.position, c = [], col = new THREE.Color(), L = 17;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) + .5, v = p.getY(i) * 2, w = 2.7 * Math.pow(Math.max(0, Math.sin(Math.PI * (.06 + u * .9))), .55) * (inside ? .94 : 1), a = v * 1.5, sheer = Math.pow(Math.abs(u - .5) * 2, 3) * 1.5, up = 1 - Math.cos(a), torn = Math.abs(v) > .85 && noise(u * 22 + (v > 0 ? 9 : 0), 3) > .55 ? .5 : 0;
+    p.setXYZ(i, Math.sin(a) * w, up * (3.1 + sheer) - torn + (inside ? .1 : 0), (u - .5) * L); col.set(['#4e4232', '#5b4c38', '#43392c'][Math.floor(Math.abs(v) * 7) % 3]).lerp(PC.set('#4d6348'), noise(u * 12, v * 5 + 4) * .7); c.push(col.r, col.g, col.b);
+  }
+  g.toNonIndexed; const n = g.toNonIndexed(), cc = [], ix = g.index.array; for (const i of ix) cc.push(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]); n.userData.cols = cc; return n;
+}
+const GEO = {
+  tower: () => mk([
+    [G.cyl(3.1, 3.5, .9, 20), '#8c867d', [0, .35, 0], undefined, undefined, undefined, STONE],
+    ...Array.from({ length: 6 }, (_, i) => { const r = k => 2.35 - k * .13; return [G.cyl(r(i + 1), r(i), 2.1, 24), i % 2 ? '#a8412f' : '#d9d2c2', [0, 1.75 + i * 2.1, 0], undefined, undefined, 2, STONE]; }),
+    [G.cyl(2.35, 2, .35, 24), '#3a3a3c', [0, 13.45, 0], undefined, undefined, undefined, METAL], [G.cyl(1.25, 1.25, .5, 16), '#3a3a3c', [0, 13.85, 0], undefined, undefined, undefined, METAL],
+    ...Array.from({ length: 8 }, (_, i) => [G.cyl(.05, .05, 1.9, 5), '#2e2e30', [Math.cos(i * .785) * 1.2, 15, Math.sin(i * .785) * 1.2], undefined, undefined, undefined, METAL]),
+    ...Array.from({ length: 14 }, (_, i) => [G.cyl(.03, .03, .9, 4), '#2e2e30', [Math.cos(i * .449) * 2.2, 14, Math.sin(i * .449) * 2.2], undefined, undefined, undefined, METAL]),
+    [new THREE.TorusGeometry(2.2, .04, 5, 30).rotateX(1.571), '#2e2e30', [0, 14.45, 0], undefined, undefined, undefined, METAL],
+    [G.cone(1.7, 1.3, 16), '#7d2f24', [0, 16.55, 0], undefined, undefined, undefined, METAL], [G.ball(.22), '#3a3a3c', [0, 17.3, 0], undefined, undefined, undefined, METAL],
+    [G.box(1.3, 2.3, .3), '#4a3a2a', [0, 1.9, -2.28], undefined, undefined, undefined, BARK], [G.box(1.6, .25, .5), '#8c867d', [0, 3.15, -2.25], undefined, undefined, undefined, STONE],
+    ...[[5.4, 1], [9.6, 2.6], [8, -1.8]].map(([y, a]) => [G.box(.6, .9, .4), '#1c2224', [Math.sin(a) * 1.85, y, Math.cos(a) * 1.85], [0, a, 0]]),
+    ...Array.from({ length: 11 }, (_, i) => { const a = i * .571 + .3; return [boulder(60 + i, 9, 3), ['#827c76', '#6d6a6c', '#8d8780'][i % 3], [Math.cos(a) * 4, 0, Math.sin(a) * 4], [0, i, 0], [.8, .6, .8].map(q => q * (.7 + (i % 3) * .25))]; }).filter(q => q[2][2] > -3)
+  ]),
+  lampOut: () => mk([[G.cyl(.6, .6, 1.2, 14), '#59696c', [0, 0, 0]]]),
+  plane: () => mk([
+    [G.cyl(1.25, 1.2, 5.4, 18), '#c9c6b8', [0, 1.05, -.6], [1.571, 0, 0], undefined, 2, METAL], [G.ball(1.22), '#b9b6a8', [0, 1.02, -3.3], undefined, [1, .95, 1.1], true, METAL], [G.cyl(1.27, 1.25, .5, 18), '#b8542c', [0, 1.05, .6], [1.571, 0, 0], undefined, 2, METAL],
+    [G.box(1.5, .6, .5), '#1d272b', [0, 1.75, -3.65], [-.5, 0, 0]],
+    ...[-1.6, -.6, .4, 1.4].flatMap(z => [-1, 1].map(s => [G.cyl(.24, .24, .1, 12), '#1d272b', [s * 1.2, 1.35, z], [0, 0, 1.571]])),
+    [G.cyl(1.05, .35, 4.2, 16), '#c2bfb1', [1.1, .75, 5.4], [1.571, 0, .32], undefined, 2, METAL], [G.box(.14, 2.3, 1.5), '#b8542c', [1.75, 2, 7.1], [-.35, .32, .12], undefined, undefined, METAL], [G.box(4.2, .12, 1.1), '#c9c6b8', [1.7, 1, 7], [0, .32, .16], undefined, undefined, METAL],
+    [G.box(6.4, .22, 1.9), '#bdbaad', [4.1, .85, -.7], [0, -.22, -.1], undefined, undefined, METAL], [G.cyl(.5, .42, 1.7, 14), '#6f6f6c', [3.5, .72, -1.5], [1.571, 0, .2], undefined, 2, METAL], ...[0, 2.09, 4.19].map(a => [G.box(.16, 1.5, .06), '#2c2c2e', [3.7 + Math.sin(a) * .7, .8 + Math.cos(a) * .7, -2.45], [0, 0, -a], undefined, undefined, METAL]),
+    [G.box(5, .2, 1.8), '#b3b0a3', [-5.6, .55, 2.6], [.1, .9, .28], undefined, undefined, METAL], [G.box(1.7, .08, 1), '#c9c6b8', [-2.4, .1, 4.4], [.1, .5, .06], undefined, undefined, METAL], [G.box(.9, .06, .7), '#b8542c', [-1.4, .12, 6.3], [.08, 1.4, 0], undefined, undefined, METAL],
+    ...Array.from({ length: 7 }, (_, i) => [boulder(80 + i, 8, 3), '#5f7440', [Math.sin(i * 2.2) * 1.5, .1, -3 + i * .9], undefined, [.5, .28, .5], undefined, CLOTH]),
+    [G.box(1.1, .55, .8), '#d8d3c4', [-1.8, .3, 1.7], [0, .5, .1], undefined, undefined, CLOTH]
+  ]),
+  ship: () => mk([
+    [shipHull(0), '#fff', [0, 0, 0], undefined, undefined, 2, BARK], [shipHull(1), '#fff', [0, 0, 0], undefined, undefined, 2, BARK],
+    ...Array.from({ length: 13 }, (_, i) => i === 5 || i === 9 ? null : [G.box(4.7 - Math.abs(i - 6) * .22, .12, .72), i % 2 ? '#5d5140' : '#514636', [0, 2.35, -5.4 + i * .85], [0, 0, (i % 3 - 1) * .02], undefined, undefined, BARK]).filter(Boolean),
+    [G.cyl(.16, .24, 8.8, 10), '#5b4c38', [0, 5.6, -2], [.1, 0, .06], undefined, undefined, BARK], [G.cyl(.09, .1, 4.4, 8), '#5b4c38', [.3, 7.4, -2.2], [0, .3, 1.5], undefined, undefined, BARK], [G.cyl(.18, .24, 3.2, 10), '#5b4c38', [0, 3.6, 3.4], [-.25, 0, -.1], undefined, undefined, BARK],
+    [G.box(3.2, 1.7, 2.6), '#544836', [0, 3.2, 6.1], [.06, 0, .04], undefined, undefined, BARK], [G.box(.9, 1.3, .1), '#191512', [0, 3, 4.76]],
+    [G.box(1.2, .7, .75), '#7a5836', [.7, 2.75, 1.2], [0, .4, 0], undefined, undefined, BARK], [G.box(1.26, .1, .8), '#d8b04a', [.7, 2.95, 1.2], [0, .4, 0], undefined, undefined, METAL],
+    ...barnacles(Array.from({ length: 34 }, (_, i) => { const u = noise(i * 3.1, 1) * 1.6 - .8, s = i % 2 ? 1 : -1; return [s * (2.2 - Math.abs(u)), 1.4 + noise(i, 6) * 1.2, u * 7, .1 + noise(i, 9) * .08, 0, -s * 1.2]; })),
+    ...kelp(Array.from({ length: 20 }, (_, i) => [(i % 2 ? 1 : -1) * 2.3, 2.7, -5 + i * .5, 1.1 + noise(i, 2), i, '#52682f']))
+  ]),
+  hatch: () => mk([
+    ...Array.from({ length: 11 }, (_, i) => [boulder(100 + i, 9, 3), ['#827c76', '#6d6a6c', '#8d8780'][i % 3], [Math.cos(i * .571) * 1.35, .15, Math.sin(i * .571) * 1.35], [0, i, 0], [.45, .4, .45]]),
+    [G.cyl(1.15, 1.15, .06, 20), '#050607', [0, .12, 0]], [G.box(1.1, .1, 2), '#6b5236', [-1.5, .75, 0], [0, 0, 1.15], undefined, undefined, BARK], [G.box(1.1, .1, 2), '#7a5e3e', [1.5, .7, 0], [0, 0, -1.05], undefined, undefined, BARK],
+    ...[-.3, .3].map(x => [G.cyl(.05, .05, 1.8, 6), '#8a6440', [x, .5, .75], [-.25, 0, 0], undefined, undefined, BARK]), ...[.3, .7, 1.1].map(y => [G.cyl(.04, .04, .6, 6), '#8a6440', [0, y, .8 - y * .1], [0, 0, 1.571], undefined, undefined, BARK]),
+    [G.cyl(.08, .1, 2.3, 7), '#6b5236', [1.7, 1.1, 1.2], undefined, undefined, undefined, BARK], [G.box(.6, .08, .08), '#6b5236', [1.45, 2.15, 1.2], undefined, undefined, undefined, BARK], [G.box(.26, .34, .26), '#d8a23a', [1.2, 1.9, 1.2], undefined, undefined, undefined, METAL],
+    [G.box(.9, .7, .8), '#7a5e3e', [-1.9, .35, 1.6], [0, .4, 0], undefined, undefined, BARK], [G.cyl(.36, .36, .9, 12), '#6b5236', [-2.3, .45, .5], undefined, undefined, undefined, BARK]
+  ]),
+  temple: () => mk([
+    ...[[12, 2.3, 9, 0], [9.4, 2.1, 6.8, 2.3], [6.6, 1.9, 4.6, 4.4], [3.6, 1.5, 2.6, 6.3]].flatMap(([w, h, d, y], i) => [[G.box(w, h, d), ['#7d7a68', '#86826e', '#7a7866', '#8a8672'][i], [0, y + h / 2 - .2, 4.5], undefined, undefined, undefined, STONE], [G.box(w + .35, .3, d + .35), '#6a6a58', [0, y + h - .25, 4.5], undefined, undefined, undefined, STONE], ...Array.from({ length: Math.round(w) }, (_, k) => [boulder(200 + k + i * 9, 8, 2), '#566b3c', [-w / 2 + k + .4, y + h - .1, 4.5 - d / 2 + .1], undefined, [.5, .13 + (k % 3) * .06, .35], undefined, CLOTH])]),
+    [G.box(3.4, 3.1, .8), '#6a6a58', [0, 1.4, -.2], undefined, undefined, undefined, STONE], [G.box(3.9, .5, 1.1), '#8a8672', [0, 3.1, -.3], undefined, undefined, undefined, STONE], [G.box(1.7, 2.3, .1), '#07090a', [0, 1.1, -.63]],
+    ...[[-5, -3, 3.4], [5, -3, 2.1], [-5, -7, 1.5], [5, -7, 3.8]].flatMap(([x, z, h]) => [[G.cyl(.42, .5, h, 12), '#86826e', [x, h / 2 - .1, z], [0, 0, h < 2 ? .08 : 0], undefined, undefined, STONE], [G.box(1.15, .3, 1.15), '#7a7866', [x, .05, z], undefined, undefined, undefined, STONE]]), [G.cyl(.42, .42, 2, 12), '#86826e', [3.6, .35, -5.4], [1.571, 0, .7], undefined, undefined, STONE],
+    ...Array.from({ length: 16 }, (_, i) => [G.box(1.5, .12, 1.5), i % 3 ? '#74725f' : '#66684f', [-2.4 + (i % 4) * 1.6, .02, -1.6 - Math.floor(i / 4) * 1.6], [0, (i % 5) * .02, 0], undefined, undefined, STONE]),
+    ...kelp(Array.from({ length: 18 }, (_, i) => [-5.8 + i * .68, 2.1 + (i % 3) * .05, -.12, .8 + noise(i, 4) * 1.2, i, '#4f7434']))
+  ]),
+  idol: () => mk([[G.box(1, .4, 1), '#6a6a58', [0, .15, 0], undefined, undefined, undefined, STONE], [G.box(.7, 1.5, .5), '#86826e', [0, 1, 0], undefined, undefined, undefined, STONE], [G.box(.95, .85, .6), '#908c78', [0, 2, 0], undefined, undefined, undefined, STONE]]),
+  sign0: () => mk([[G.cyl(.17, .17, .12, 14), '#fff', [0, 0, 0], [1.571, 0, 0]], ...Array.from({ length: 8 }, (_, i) => [G.box(.06, .12, .1), '#fff', [Math.sin(i * .785) * .29, Math.cos(i * .785) * .29, 0], [0, 0, -i * .785]])]),
+  sign1: () => mk([[new THREE.TorusGeometry(.22, .07, 6, 16, 3.9).rotateZ(-.4), '#fff', [0, 0, 0]]]),
+  sign2: () => mk([-.16, .02, .2].flatMap(y => [-.18, 0, .18].map((x, i) => [G.box(.2, .06, .1), '#fff', [x, y, 0], [0, 0, i % 2 ? .5 : -.5]]))),
+  door: () => mk([[G.box(1.7, 2.3, .3), '#94907c', [0, 1.1, 0], undefined, undefined, undefined, STONE], [G.box(.2, 1.6, .1), '#5d5d4c', [0, 1.1, -.18]], [G.box(1, .2, .1), '#5d5d4c', [0, 1.5, -.18]]]),
+  tower2: () => { const H2 = 15, at = (s, t, y) => [s * lerp(1.25, .32, y / H2), y, t * lerp(1.25, .32, y / H2)], red = y => Math.floor(y / 2.5) % 2 ? '#c4c0b4' : '#a8412f', out = []; const bar = (a, b, r, c) => { const d = V(...b).sub(V(...a)), l = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); out.push([G.cyl(r, r, l, 5), c, a.map((v, i) => (v + b[i]) / 2), [e.x, e.y, e.z], undefined, undefined, METAL]); }, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let y = 0; y < H2; y += 2.5) cs.forEach(([s, t], i) => { const [s2, t2] = cs[(i + 1) % 4]; bar(at(s, t, y), at(s, t, y + 2.5), .07, red(y)); bar(at(s, t, y), at(s2, t2, y + 2.5), .035, red(y)); bar(at(s, t, y + 2.5), at(s2, t2, y + 2.5), .035, red(y)); });
+    out.push([G.cyl(.05, .07, 3, 6), '#c4c0b4', [0, H2 + 1.4, 0], undefined, undefined, undefined, METAL], [G.cyl(.7, .2, .3, 16), '#b4b1a6', [.6, 10.5, 0], [0, 0, -1.3], undefined, undefined, METAL], [G.box(2.4, 2, 2), '#6f7a68', [2.9, .95, .4], undefined, undefined, undefined, METAL], [G.box(2.7, .16, 2.3), '#4c534a', [2.9, 2, .4], [0, 0, .06], undefined, undefined, METAL], [G.box(.8, 1.6, .06), '#2c302c', [2.9, .8, -.62]], [G.box(.9, .7, .5), '#3c4244', [1.6, .75, -1.2], undefined, undefined, undefined, METAL], [G.box(.9, .4, .6), '#7a5e3e', [1.6, .2, -1.2], undefined, undefined, undefined, BARK]);
+    for (const [s, t] of cs) bar([s * .5, 11, t * .5], [s * 4.6, 0, t * 4.6], .02, '#55585a'); return mk(out); },
+  whale: () => { const one = (ox, oz, s, ry) => { const c = Math.cos(ry), n = Math.sin(ry), at = (x, y, z) => [ox + (x * c + z * n) * s, y * s, oz + (-x * n + z * c) * s], b = ['#d8cfb8', '#cbc1a8', '#e2dac6'], out = []; for (let i = 0; i < 11; i++) { const r = 2.1 * Math.sin(.5 + i * .23); out.push([new THREE.TorusGeometry(r, .11, 6, 14, 2.5), b[i % 3], at(0, .1, i * .85), [0, ry, 0], [s, s * 1.25, s * 1.2], 2, SHELL], [G.cyl(.24, .28, .6, 8), b[i % 3], at(0, .16, i * .85), [1.571, 0, -ry], [s, s, s], undefined, SHELL]); }
+      for (let i = 0; i < 6; i++) out.push([G.cyl(.18 - i * .02, .2 - i * .02, .6, 7), b[i % 3], at(0, .12, 9.4 + i * .7), [1.571, 0, -ry], [s, s, s], undefined, SHELL]);
+      out.push([G.cone(1.15, 4.4, 9), b[0], at(0, .55, -3), [-1.571, ry, 0], [s, s, s * .6], 2, SHELL], [G.ball(1.1), b[1], at(0, .75, -.9), undefined, [s * 1.1, s * .85, s], true, SHELL], ...[-1, 1].flatMap(q => [[bone([0, 0, 0], [q * .5, 0, -4.4], .16, .09, b[2], SHELL)[0], b[2], at(q * 1.1, .15, -.6), [0, ry, 0], [s, s, s], undefined, SHELL], [G.ball(.27), '#2a2620', at(q * .95, .85, -1.3), undefined, [s, s, s]]])); return out; };
+    return mk([...one(0, 0, 1.25, .3), ...one(-7.5, 4, .85, -1.1), ...one(8, 2, .7, 1.9), ...Array.from({ length: 14 }, (_, i) => [G.cyl(.07, .1, .8 + (i % 3) * .3, 6), '#d8cfb8', [Math.sin(i * 2.4) * (4 + i * .4), .08, Math.cos(i * 2.4) * (4 + i * .4)], [1.5, i, 0], undefined, undefined, SHELL])]); },
+  vent: () => mk([
+    ...Array.from({ length: 20 }, (_, i) => [boulder(300 + i, 10, 3), ['#2f2b2c', '#3b3434', '#262325'][i % 3], [Math.cos(i * .314) * (3.3 + (i % 3) * .35), .25 + (i % 4) * .14, Math.sin(i * .314) * (3.3 + (i % 3) * .35)], [0, i, 0], [.95, .8 + (i % 3) * .25, .95]]),
+    ...Array.from({ length: 16 }, (_, i) => [boulder(330 + i, 9, 3), '#3b3434', [Math.cos(i * .39 + .2) * (5 + (i % 4) * .7), .02, Math.sin(i * .39 + .2) * (5 + (i % 4) * .7)], [0, i, 0], [.5, .35, .5]])
+  ]),
+  post: () => mk([[G.cyl(.14, .18, 3.6, 8), '#7a5e3e', [-.7, 1.7, 0], [0, 0, -.1], undefined, undefined, BARK], [G.cyl(.14, .18, 3.6, 8), '#7a5e3e', [.7, 1.7, 0], [0, 0, .1], undefined, undefined, BARK], [G.cyl(.1, .1, 2, 8), '#6b5236', [0, 3.25, 0], [0, 0, 1.571], undefined, undefined, BARK], [G.cyl(.17, .17, .14, 12), '#8c8c88', [0, 3.05, 0], [1.571, 0, 0], undefined, undefined, METAL]]),
+  bottle: () => mk([[G.cyl(.11, .11, .34, 10), '#6fae8c', [0, .12, 0], [0, 0, 1.45]], [G.cyl(.045, .1, .14, 9), '#6fae8c', [-.23, .15, 0], [0, 0, 1.45]], [G.cyl(.05, .05, .07, 8), '#a5825a', [-.32, .16, 0], [0, 0, 1.45]], [G.cyl(.05, .05, .26, 7), '#f1e6c8', [.02, .19, 0], [0, 0, 1.45]]]),
+  glider: () => { const tri = new THREE.BufferGeometry(), N = 10, p = [], c = [], q = new THREE.Color(), pt = (u, v) => { const x = u * 2.9 * v, z = -1.25 + v * 2.3 - Math.abs(u) * .12, y = -Math.abs(u) * v * .5 + Math.sin(Math.abs(u) * Math.PI) * .22 * v; return [x, y, z]; };
+    for (let i = -N; i < N; i++) { const a = pt(i / N, 1), b = pt((i + 1) / N, 1), n = [0, 0, -1.25]; p.push(...n, ...a, ...b); q.set(Math.abs(i + .5) < 3 ? '#e8dfc8' : Math.abs(i + .5) < 7 ? '#d9632c' : '#e8dfc8'); for (let k = 0; k < 3; k++) c.push(q.r, q.g, q.b); } tri.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); tri.computeVertexNormals(); tri.userData.cols = c;
+    return mk([[tri, '#fff', [0, 0, 0], undefined, undefined, undefined, CLOTH], [G.cyl(.035, .035, 3.8, 6), '#8a6440', [1.42, -.22, -.12], [1.571, 0, -.9]], [G.cyl(.035, .035, 3.8, 6), '#8a6440', [-1.42, -.22, -.12], [1.571, 0, .9]], [G.cyl(.035, .035, 2.4, 6), '#8a6440', [0, .02, -.1], [1.571, 0, 0]], [G.cyl(.03, .03, 1.15, 6), '#5d4631', [0, -.95, -.25], [0, 0, 1.571]], [G.cyl(.02, .02, 1.1, 5), '#5d4631', [.3, -.45, -.2], [0, 0, .5]], [G.cyl(.02, .02, 1.1, 5), '#5d4631', [-.3, -.45, -.2], [0, 0, -.5]]]); },
+  raft: () => mk([...Array.from({ length: 7 }, (_, i) => [G.cyl(.17, .18, 3.1 + (i % 3) * .16, 9), i % 2 ? '#8a6440' : '#7a5836', [-1.02 + i * .34, .05, 0], [1.571, 0, 0], undefined, undefined, BARK]), ...[-1.1, 0, 1.1].map(z => [G.cyl(.07, .07, 2.5, 7), '#a17a4e', [0, .24, z], [0, 0, 1.571], undefined, undefined, BARK]), ...[-1.1, 1.1].flatMap(z => [-.68, 0, .68].map(x => [G.box(.12, .1, .3), '#d8c566', [x, .27, z]])), [G.box(.7, .4, .5), '#7a5e3e', [.6, .45, 1.1], [0, .3, 0], undefined, undefined, BARK], [G.cyl(.05, .06, 1.7, 7), '#6b5236', [-.8, 1, 1.25], undefined, undefined, undefined, BARK], [G.box(.24, .3, .24), '#d8a23a', [-.8, 1.95, 1.25], undefined, undefined, undefined, METAL]])
+};
+const oar = () => lgeo('oar', () => mk([[G.cyl(.03, .035, 2, 6), '#8a6440', [0, 0, 0]], [G.box(.22, .5, .04), '#a17a4e', [0, -1.1, 0]]]));
+const part = k => mesh(lgeo(k, GEO[k]), k === 'glider' ? vc2 : vc);
+
+/* finding room for everything, once for each island */
+function chooseSpots() {
+  const R = rng(S.seed * 13 + 777), out = [], ok = (x, z, gap = 42) => Math.hypot(x - spawn.x, z - spawn.z) > 38 && Math.hypot(x - boat.x, z - boat.z) > 24 && Math.hypot(x - ruin.x, z - ruin.z) > 24 && !ponds.some(q => Math.hypot(q.x - x, q.z - z) < 20) && !caves.some(c => Math.hypot(c.ex - x, c.ez - z) < 19) && !out.some(q => q && Math.hypot(q[0] - x, q[1] - z) < gap) && !(S.builds || []).some(b => Math.hypot(b.x - x, b.z - z) < 17) && !(S.site && Math.hypot(S.site.x - x, S.site.z - z) < 26);
+  const find = (score, gap) => { let b = null; for (const g of [gap || 42, 24, 12]) { for (let i = 0; i < 1400; i++) { const a = R() * TAU, d = Math.sqrt(R()) * 203, x = Math.cos(a) * d, z = Math.sin(a) * d, h = heightAt(x, z), s = score(x, z, h, a, d); if (s > -50 && (!b || s > b.s) && ok(x, z, g)) b = { x, z, s }; } if (b) break; } return b || { x: Math.cos(spawn.a + 2) * 120, z: Math.sin(spawn.a + 2) * 120 }; };
+  const away = (x, z) => Math.hypot(x - spawn.x, z - spawn.z), flat = (x, z, r) => Math.max(...[0, 1, 2, 3, 4, 5].map(k => Math.abs(heightAt(x + Math.cos(k * 1.047) * r, z + Math.sin(k * 1.047) * r) - heightAt(x, z)))), face = (x, z) => Math.atan2(x - spawn.x, z - spawn.z), put = (i, q, a) => out[i] = [+q.x.toFixed(2), +q.z.toFixed(2), +a.toFixed(3)];
+  const top = i => { let q = { x: peaks[i].x, z: peaks[i].z }; for (let k = 0; k < 60; k++) { let b = q; for (let j = 0; j < 8; j++) { const x = q.x + Math.cos(j * .785) * 1.5, z = q.z + Math.sin(j * .785) * 1.5; if (heightAt(x, z) > heightAt(b.x, b.z)) b = { x, z }; } if (b === q) break; q = b; } return q; };
+  const m = top(2), v = top(1); put(5, m, face(m.x, m.z)); put(7, v, 0);
+  const l = find((x, z, h, a, d) => h > 1.8 && h < 5 && heightAt(Math.cos(a) * (d + 16), Math.sin(a) * (d + 16)) < -.8 ? Math.min(away(x, z), 190) * .02 - flat(x, z, 5) : -99); put(0, l, Math.atan2(l.x, l.z));
+  const s = find((x, z, h, a, d) => h < -4.6 && h > -7 && d < 201 ? -Math.abs(away(x, z) - 90) * .02 - flat(x, z, 7) * 1.5 : -99); put(2, s, R() * TAU);
+  const w = find((x, z, h, a, d) => h > .7 && h < 2 && heightAt(Math.cos(a) * (d + 14), Math.sin(a) * (d + 14)) < -.6 ? -flat(x, z, 8) * 2 - Math.abs(away(x, z) - 140) * .012 : -99); put(6, w, R() * TAU);
+  const t = find((x, z, h) => h > 4 && h < 18 ? -flat(x, z, 10) - Math.abs(away(x, z) - 170) * .01 : -99); put(4, t, face(t.x, t.z));
+  const p = find((x, z, h) => h > 3 && h < 16 ? -flat(x, z, 6) - Math.abs(away(x, z) - 85) * .025 : -99); put(1, p, R() * TAU);
+  const a = find((x, z, h) => h > 2 && h < 12 ? -flat(x, z, 3) - Math.abs(away(x, z) - 55) * .03 : -99, 26); put(3, a, face(a.x, a.z));
+  const b = find((x, z, h) => h > 2 && h < 12 ? -flat(x, z, 3) + Math.hypot(x - a.x, z - a.z) * .02 : -99, 26); put(8, b, face(b.x, b.z));
+  let z0 = null; const hy = heightAt(m.x, m.z);                      // a zipline off the mast's peak with clear air under it
+  for (let k = 0; k < 48; k++) for (let d = 60; d < 150; d += 9) { const g = k * .131, sx = m.x + Math.sin(g) * 5.5, sz = m.z + Math.cos(g) * 5.5, x = m.x + Math.sin(g) * d, z = m.z + Math.cos(g) * d, h = heightAt(x, z); if (h < 1.5 || h > hy - 12 || !ok(x, z, 12)) continue; let low = 99; const y0 = heightAt(sx, sz) + 3, y1 = h + 3; for (let u = .06; u < .95; u += .05) low = Math.min(low, zipY(y0, y1, u) - heightAt(lerp(sx, x, u), lerp(sz, z, u))); const sc = Math.min(low, 6) * 6 + d * .35 - away(x, z) * .05; if (low > 2.2 && (!z0 || sc > z0.sc)) z0 = { sc, v: [sx, sz, x, z].map(q => +q.toFixed(2)) }; }
+  out[9] = z0 ? z0.v : null; return out;
+}
+const zipY = (a, b, u) => lerp(a, b, u) - Math.sin(u * Math.PI) * 1.3;
+function addSecrets() {
+  S.lm ||= chooseSpots(); marksG = new THREE.Group(); world.add(marksG); idols = []; bottles = []; beamG = lampG = lavaL = templeDoor = mastLamp = zipLine = null; mapBase = null; watchT = 0;
+  const solid = (i, x, z, rad) => { const [a, b] = local(place3(i), x, z); gridAdd({ x: a, z: b, rad, solid: 1 }); }, set = (i, k, dy = 0) => { const q = place3(i), m = part(k); m.position.set(q.x, heightAt(q.x, q.z) + dy, q.z); m.rotation.y = q.a; marksG.add(m); return m; }, room = (i, c, r1, r2) => { const q = place3(i); clearRes(q.x, q.z, c); if (r1) flatten(q.x, q.z, r1, r2); };
+  room(0, 10.5, 5, 10); room(1, 11, 5, 10); room(2, 9); room(3, 4.5, 2.5, 6); room(8, 4.5, 2.5, 6); room(5, 7, 5.5, 10); room(6, 11, 6, 13); room(7, 8, 5, 9);
+  { const q = place3(4), [x, z] = local(q, 0, 0); clearRes(x, z, 13.5); flatten(x, z, 11, 18); }
+  { const t = set(0, 'tower'), g = new THREE.Group(); solid(0, 0, 0, 2.7); lampG = part('lampOut'); lampG.position.y = 15; t.add(lampG); const bm = new THREE.MeshBasicMaterial({ color: '#ffe9b0', transparent: true, opacity: .16, map: beamTex(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); for (const s of [0, Math.PI]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.5, 7, 70, 14, 1, true).translate(0, -35, 0).rotateX(-1.52), bm); c.rotation.y = s; c.userData.own = 1; g.add(c); } const core = new THREE.Mesh(G.ball(.75), new THREE.MeshBasicMaterial({ color: '#fff2c8', toneMapped: false })); g.add(core); g.mat = bm; g.position.y = 15; g.visible = !!S.light; t.add(g); beamG = g; }
+  set(1, 'plane', -.12).rotation.z = .05; for (const [x, z, r] of [[0, -2.6, 1.2], [0, -.8, 1.2], [0, 1, 1.2], [1.2, 5.4, .9], [1.7, 7, .8], [3.5, -1.3, .7], [-5.6, 2.6, .8]]) solid(1, x, z, r);
+  { const m = set(2, 'ship', -.5); m.rotation.set(.05, place3(2).a, .2, 'YXZ'); }
+  for (const i of [3, 8]) { set(i, 'hatch'); solid(i, 0, 0, 1.25); }
+  { set(4, 'temple'); for (let x = -5; x <= 5; x += 2) for (const z of [1.4, 3.4, 5.4, 7.6]) solid(4, x, z, 1.25); for (const x of [-1.25, 1.25]) solid(4, x, -.2, .45); solid(4, 0, .2, .7); for (const [x, z] of [[-5, -3], [5, -3], [-5, -7], [5, -7]]) solid(4, x, z, .5);
+    templeDoor = part('door'); const q = place3(4), [dx, dz] = local(q, 0, -.62); templeDoor.position.set(dx, heightAt(q.x, q.z) - (S.door ? 2.4 : 0), dz); templeDoor.rotation.y = q.a; marksG.add(templeDoor);
+    [-2.8, 0, 2.8].forEach((x, i) => { const g = new THREE.Group(), [ix, iz] = local(q, x, -5.2 + (i === 1 ? -.9 : 0)); g.position.set(ix, heightAt(ix, iz), iz); g.rotation.y = q.a; g.add(part('idol')); const k = [1, 2, 0][i], s = new THREE.Mesh(lgeo('sign' + k, GEO['sign' + k]), new THREE.MeshStandardMaterial({ color: '#4c4a3c', emissive: '#ffb23e', emissiveIntensity: S.door ? 2.2 : 0 })); s.position.set(0, 2, -.33); g.add(s); marksG.add(g); gridAdd({ x: ix, z: iz, rad: .55, solid: 1 }); idols.push({ x: ix, z: iz, k, s, rad: .5, on: !!S.door }); }); }
+  { const t = set(5, 'tower2'); solid(5, 0, 0, 1.3); solid(5, 2.9, .4, 1.3); solid(5, 1.6, -1.2, .5); mastLamp = new THREE.Mesh(G.ball(.2), new THREE.MeshBasicMaterial({ color: '#ff3a2a', toneMapped: false })); mastLamp.position.y = 18; mastLamp.visible = !!S.radio; t.add(mastLamp); }
+  { set(6, 'whale', -.05); for (let i = 0; i < 6; i++) { const z = i * 2 - 3; solid(6, Math.sin(.3) * z * 1.1, Math.cos(.3) * z * 1.1, .55); } }
+  { set(7, 'vent'); const q = place3(7), y = heightAt(q.x, q.z), g = new THREE.CircleGeometry(3.1, 30).rotateX(-Math.PI / 2); lavaL = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uT;varying vec2 q;float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}void main(){float a=n(q*1.3+uT*.15)+.5*n(q*3.1-uT*.22);float c=smoothstep(.95,.62,a);gl_FragColor=vec4(mix(vec3(.09,.03,.025),mix(vec3(1.,.22,.03),vec3(1.,.8,.3),smoothstep(.6,.3,a)),c),1.);}' })); { if (!smokeTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = Math.sqrt(i / 26) * 24, px = 48 + Math.cos(a) * d, py = 48 + Math.sin(a) * d, gr = x.createRadialGradient(px, py, 0, px, py, 21); gr.addColorStop(0, 'rgba(255,255,255,.26)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 96, 96); } smokeTex = new THREE.CanvasTexture(c); } smoke = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, rotation: i * 1.3 })); marksG.add(m); return { m, o: i / 16, y }; }); } lavaL.userData.own = 1; lavaL.position.set(q.x, y + .42, q.z); marksG.add(lavaL); }
+  if (S.lm[9]) { const [x0, z0, x1, z1] = S.lm[9]; for (const [x, z] of [[x0, z0], [x1, z1]]) { clearRes(x, z, 3); const m = part('post'); m.position.set(x, heightAt(x, z), z); m.rotation.y = Math.atan2(x1 - x0, z1 - z0); marksG.add(m); } for (let u = 0; u <= 1; u += .02) { const x = lerp(x0, x1, u), z = lerp(z0, z1, u); if (zipAt(u).y - heightAt(x, z) < 11) clearRes(x, z, 2.3); } drawZip(); }
+  addBottles(); if (S.raft) showRaft();
+  openSeen(S.seen); if (!S.seen) { look3(P.x, P.z, 40); look3(spawn.x, spawn.z, 40); for (const b of S.builds) look3(b.x, b.z, 26); }
+}
+let beamT = null; const beamTex = () => { if (beamT) return beamT; const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, '#fff'); q.addColorStop(.25, '#777'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 4, 128); return beamT = new THREE.CanvasTexture(c); };
+function drawZip() { if (!S.zip || !S.lm[9] || zipLine) return; const p = []; for (let i = 0; i < 24; i++) { const a = zipAt(i / 24), b = zipAt((i + 1) / 24), d = b.clone().sub(a), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); p.push([G.cyl(.022, .022, d.length(), 5), '#d8c08a', a.add(b).multiplyScalar(.5).toArray(), [e.x, e.y, e.z]]); } zipLine = mesh(mk(p)); zipLine.userData.own = 1; marksG.add(zipLine); }
+const zipAt = u => { const [x0, z0, x1, z1] = S.lm[9]; return V(lerp(x0, x1, u), zipY(heightAt(x0, z0) + 3, heightAt(x1, z1) + 3, u), lerp(z0, z1, u)); };
+function addBottles() {                          // one more washes in each day
+  const R = rng(S.seed * 17 + 99), n = Math.min(6, S.day); for (let i = 0; i < 6; i++) { const a0 = i ? R() * TAU : spawn.a + (R() < .5 ? -1 : 1) * .11, j = R(); if (i >= n || S.notes.includes('b' + i) || bottles.some(b => b.i === i)) continue; let x, z; for (let k = 0; k < 24; k++) { const a = a0 + (k % 2 ? 1 : -1) * k * .012; let d = 206; while (d > 60 && heightAt(Math.cos(a) * d, Math.sin(a) * d) < .3) d -= .5; x = Math.cos(a) * d; z = Math.sin(a) * d; let ok = Math.hypot(x - boat.x, z - boat.z) > 6; near(x, z, 4, o => { if (o.rad && Math.hypot(o.x - x, o.z - z) < o.rad + 2.2) ok = false; }); if (ok) break; } const m = part('bottle'); m.position.set(x, heightAt(x, z), z); m.rotation.y = j * 6; m.scale.setScalar(1.5); marksG.add(m); bottles.push({ i, x, z, m, rad: .3 }); }
+}
+
+/* reading, finding and using */
+function readNote(id) {
+  const first = !S.notes.includes(id), [t, body, hints] = NOTES[id]; if (first) { S.notes.push(id); for (const h of hints) if (!S.rum.includes(h) && !S.found.includes(h)) S.rum.push(h); play('take'); }
+  $('noT').textContent = t; $('noB').textContent = body; const h = hints.filter(q => S.rum.includes(q) && !S.found.includes(q)).map(q => PLACES.find(p => p.id === q).name.toLowerCase()); $('noH').textContent = first && h.length ? `Marked on your map: ${h.join(' and ')}.` : ''; $('noH').hidden = !$('noH').textContent;
+  noteBack = mode === 'map' ? 'map' : 'play'; stopPlacing(); show('note'); if (first && S.notes.length === NOTE_IDS.length && !S.truth) { S.truth = 1; } if (first) save();
+}
+function closeNote() { show(noteBack); if (noteBack === 'play') { lock(); if (S.truth === 1) { S.truth = 2; pop('You know his story'); say('You have read everything the island had to tell.'); say('You know what hurts the King. Your blows on him land a quarter harder.'); play('treasure'); save(); } } }
+function foundPlace(p) { S.found.push(p.id); S.rum = S.rum.filter(q => q !== p.id); if (S.goTo === p.id) S.goTo = null; pop(p.name); say(`Landmark ${S.found.length} of ${PLACES.length}`); play('treasure', null, .8); if (!calm) P.kick = 0; save(); }
+const placeAt = id => { const i = PLACES.findIndex(p => p.id === id), a = place3(i); if (id === 'tunnel') { const b = place3(8); return Math.hypot(b.x - P.x, b.z - P.z) < Math.hypot(a.x - P.x, a.z - P.z) ? b : a; } return a; };
+function secretTargets(test) {
+  if (P.x > 500) return; const at = (i, x, z) => { const [a, b] = local(place3(i), x, z); return { x: a, z: b }; }, go = (i, o, rad, range, kind = 'place') => { if (Math.abs(o.x - P.x) + Math.abs(o.z - P.z) < 9) test({ i, ...o }, o.x, o.z, rad, range, () => ({ kind, label: PLACES[i % 8]?.act() ?? '' }), -.3); };
+  go(0, at(0, 0, -2.6), .5, 1.7); if (!S.notes.includes('plane')) go(1, at(1, -1.8, 1.7), .5, 1.8); if (!S.notes.includes('ship')) { const o = at(2, .7, 1.2); if (P.y < heightAt(o.x, o.z) + 4.4) go(2, o, .6, 2.6); }
+  for (const i of [3, 8]) { const q = place3(i); if (Math.abs(q.x - P.x) + Math.abs(q.z - P.z) < 9) test({ i }, q.x, q.z, 1.25, 1.6, () => ({ kind: 'place', label: PLACES[3].act() }), -.3); }
+  for (const d of idols) if (!S.door) test(d, d.x, d.z, .55, 1.5, () => ({ kind: 'idol', label: ['Touch the sun', 'Touch the moon', 'Touch the wave'][d.k] }), -.2); if (S.door && !S.notes.includes('temple')) go(4, at(4, 0, -1.2), .5, 1.8);
+  go(5, at(5, 1.6, -1.2), .5, 1.7); if (!S.notes.includes('whale')) go(6, at(6, 0, -3), 1, 2.6); if (!S.notes.includes('vent')) go(7, at(7, 0, -5), .8, 2);
+  for (const b of bottles) test(b, b.x, b.z, .3, 1.7, () => ({ kind: 'bottle', label: 'Open the bottle' }), -.4);
+  if (S.lm[9]) { const [x, z] = S.lm[9]; test({}, x, z, .6, 2, () => ({ kind: 'zip', label: S.zip ? 'Ride the zipline' : 'Mend the zipline (8 fibre, 2 wood)' }), -.3); }
+  if (S.raft) test(S.raft, S.raft.x, S.raft.z, 1.3, 2.6, () => ({ kind: 'board', label: 'Board the raft' }), -.2);
+}
+const missing = c => { if (can(c)) return false; say('You need ' + costText(c)); play('tick', null, 1, .6); return true; };
+function useSecret(t) {
+  const o = t.o, k = t.kind; if (k === 'bottle') { marksG.remove(o.m); bottles.splice(bottles.indexOf(o), 1); play('lid', o, .8, 1.6); return readNote('b' + o.i); }
+  if (k === 'board') return boardRaft(); if (k === 'zip') { if (S.zip) return rideZip(); if (missing({ fibre: 8, wood: 2 })) return; pay({ fibre: 8, wood: 2 }); S.zip = 1; drawZip(); sfx.build(P); say('The line holds. It runs all the way down.'); return save(); }
+  if (k === 'idol') return touchIdol(o); const i = o.i, p = PLACES[i === 8 ? 3 : i], gift = (g, r = true) => { give(g); if (r) relic(); };
+  if (p.id === 'light') { if (S.light) { look3(P.x, P.z, 130); play('good'); say('From up here you can see for miles'); return; } if (missing(p.cost)) return; pay(p.cost); S.light = S.day; beamG.visible = true; play('ignite', o, 1.6); play('kingHorn', null, .35, 1.6); look3(o.x, o.z, 130); for (const q of PLACES) if (!S.found.includes(q.id) && !S.rum.includes(q.id)) S.rum.push(q.id); pop('The lamp is lit'); say('The dead burn in its light. Every landmark is now on your map.'); return readSoon('light'); }
+  if (p.id === 'mast') { if (S.radio) return readNote('mast'); if (missing(p.cost)) return; pay(p.cost); S.radio = S.day; S.call = 1; mastLamp.visible = true; play('metal', o); say('The radio crackles into life. You take the hand set with you.'); return readSoon('mast'); }
+  if (p.id === 'tunnel') return crawl(i); play('lid', o); if (p.id === 'plane') { S.has.silk = 1; gift({ bandage: 3, gear: 2 }, false); say('You take the parachute silk. You can craft a glider now.'); }
+  if (p.id === 'ship') gift({ gold: 4, bandage: 2 }); if (p.id === 'temple') gift({ gold: 5 }); if (p.id === 'whale') { if (!relicHas(6)) { S.relics.push(6); say(`Treasure found: ${RELICS[6]}`); play('treasure'); } else give({ gold: 2 }); } if (p.id === 'vent') gift({ coal: 8, copper: 4, gold: 2 }, false); hudDirty = true; readSoon(p.id);
+}
+let soon = null; const readSoon = id => { soon = { id, t: 1.5 }; save(); };
+function touchIdol(o) {
+  if (o.on) return; const want = [0, 1, 2][idols.filter(d => d.on).length]; o.on = true; o.s.material.emissiveIntensity = 2.2; play('clunk', o, 1, .7 + o.k * .15);
+  if (o.k !== want) { stoneT = .8; say('The stone goes cold. Wake first, then pull, then drown.'); return; }
+  if (idols.every(d => d.on)) { S.door = 1; stoneT = 0; play('kingBreak', o, .6, .6); if (!calm) shake = .5; say('Stone grinds on stone. The temple is open.'); save(); } else say(['', 'The sun wakes. What pulls the tide?', 'The moon pulls. What drowns the king?'][want + 1]);
+}
+function crawl(i) {
+  if (isNight() && king) return say('Not while the King walks'); const to = place3(i === 8 ? 3 : 8), first = !S.notes.includes('tunnel'); mode = 'rest'; $('black').style.opacity = 1; stopPlacing(); play('clunk'); setTimeout(() => play('groan', null, .3, .6), 350);
+  setTimeout(() => { if (mode !== 'rest') return; for (const m of monsters) { scene.remove(m.rig.g); m.dead = 1; } spawnLeft += monsters.filter(m => !m.sea).length; monsters = []; const [x, z] = local(to, 0, -2.6); P.x = x; P.z = z; P.y = heightAt(x, z); P.vx = P.vz = P.vy = 0; P.ground = true; P.top = P.y; view.yaw = P.face = to.a; camD = 2; cullIn = 0; target = null; $('black').style.opacity = 0; mode = 'play'; S.tun = 1; say('You come up on the far side of the island'); if (first) { give({ gold: 3, arrow: 12 }); readSoon('tunnel'); } save(); }, first ? 1500 : 900);
+}
+function usePower(k) {
+  if (mode !== 'play' || P.x > 500 && k === 'ship') return;
+  if (k === 'radio') { if (S.call > 0 && S.call < 6) { const id = 'r' + (S.call - 1); S.callDay = S.day; S.call = -(S.call + 1); readNote(id); } return; }
+  if (k === 'watch') { if (!relicHas(5) || S.watchAt > S.day * 600 + S.t * 600) return say('The watch is still winding'); S.watchAt = S.day * 600 + S.t * 600 + 45; watchT = 3; play('mTick', null, 1.5); play('good', null, 1, .5); return pop('Time slows'); }
+  if (!relicHas(2) || S.rang === S.day) return say('The bell stays silent until tomorrow'); S.rang = S.day; play('bell', null, 1.8, .7); let n = 0; for (const m of monsters) if (!m.sea && !m.king && !m.dead) { n++; m.dead = 1; puff(m.x, m.y + 1, m.z, ['#d8f4f4', '#7fc4c4', '#fff'], 22, { up: 3, w: .6, lit: 1 }); scene.remove(m.rig.g); } if (!calm) shake = .3; pop('The dead hear it'); say(n ? `${n} of them turn and walk back into the sea` : 'Nothing is near enough to hear it');
+}
+function saved() {                               // the locket
+  if (!relicHas(1) || S.lock === S.day) return false; S.lock = S.day; S.hp = 40; P.air = 100; S.stam = Math.max(S.stam, 40); P.safe = 2.5; P.hurt = 0; S.food = Math.max(S.food, 20); S.water = Math.max(S.water, 20); pop('The locket opens'); say('Not yet, it says. Not today.'); play('heart', null, 1.4); play('good'); puff(P.x, P.y + 1.2, P.z, ['#fff2c8', '#ffd166'], 30, { lit: 1, up: 3, w: .5 }); return true;
+}
+function look3(x, z, r) { const c = Math.ceil(r / SCELL), i0 = Math.floor((x + half) / SCELL), j0 = Math.floor((z + half) / SCELL); for (let j = j0 - c; j <= j0 + c; j++) for (let i = i0 - c; i <= i0 + c; i++) if (i >= 0 && j >= 0 && i < SEEN && j < SEEN && Math.hypot((i + .5) * SCELL - half - x, (j + .5) * SCELL - half - z) < r) seen[j * SEEN + i] = 1; }
+function stepSecrets(dt) {
+  if (soon && (soon.t -= dt) < 0 && !king) { const id = soon.id; soon = null; if (mode === 'play') return readNote(id); } if (watchT > 0) watchT -= dt;
+  if (P.x < 500 && (seenAt -= dt) < 0) { seenAt = .4; look3(P.x, P.z, (26 + Math.max(0, P.y) * .9) * (relicHas(4) ? 2 : 1)); for (const p of PLACES) if (!S.found.includes(p.id)) { const q = placeAt(p.id); if (Math.hypot(q.x - P.x, q.z - P.z) < p.r && !P.fly) { foundPlace(p); break; } } if (S.day > (S.btl || 0)) { S.btl = S.day; addBottles(); } if (S.call < 0 && S.day > S.callDay && !redNight()) { S.call = -S.call; if (S.call < 6) { play('mTick', null, 1.6, 2); say('The radio is crackling. Somebody is calling.'); } } }
+  if (S.light && isNight() && P.x < 500) { const q = place3(0); for (const m of monsters) if (!m.sea && !m.king && !m.dead && Math.hypot(m.x - q.x, m.z - q.z) < 34) { m.hp -= dt * 9; if (Math.random() < dt * 5) puff(m.x, m.y + 1.2, m.z, ['#fff2c8', '#ffb52e'], 1, { lit: 1, up: 2 }); if (m.hp <= 0) hurtMonster(m, 1, 0, 0, 0); } }
+  { const q = place3(7), d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 2.9 && P.x < 500 && P.y < heightAt(q.x, q.z) + 1.2) { S.hp -= dt * 22; P.hurt = Math.max(P.hurt, .7); cause = `${who || 'You'} fell into the volcano`; } }
+  if (stoneT > 0 && (stoneT -= dt) <= 0) for (const d of idols) { d.on = false; d.s.material.emissiveIntensity = 0; }
+}
+function drawSecrets(dt, list) {                 // called while anything is on screen
+  if (!marksG || !S.lm) return; for (const p of smoke) { const u = (perf * .055 + p.o) % 1, q = place3(7); p.m.position.set(q.x + u * u * 16 + Math.sin(p.o * 40 + u * 5) * (.6 + u * 2.4), p.y + 1 + u * 34, q.z + u * u * 7 + Math.cos(p.o * 31 + u * 4) * (.6 + u * 2)); p.m.scale.setScalar(2.4 + u * 11); p.m.material.opacity = smooth(0, .08, u) * (1 - u) * .62; p.m.material.color.setScalar(lerp(.16, .62, U.uDay.value) * lerp(.7, 1.15, u)); if (u < .08) p.m.material.color.lerp(PC.set('#ff7a30'), .5); }
+  const near2 = (i, r) => { const q = place3(i); return Math.hypot(q.x - camera.position.x, q.z - camera.position.z) < r ? q : null; };
+  if (S.light) { beamG.rotation.y += dt * .55; beamG.mat.opacity = lerp(.3, .04, U.uDay.value); const q = near2(0, 60); if (q) list.push([q.x, heightAt(q.x, q.z) + 6, q.z, 30]); }
+  if (lavaL) { lavaL.material.uniforms.uT.value = perf; const q = near2(7, 170); if (q) { const y = heightAt(q.x, q.z), d = Math.hypot(q.x - camera.position.x, q.z - camera.position.z); if (d < 60) { list.push([q.x, y + 1.6, q.z, 40]); if (Math.random() < dt * 9) puff(q.x + rand(-2, 2), y + .6, q.z + rand(-2, 2), ['#ffb52e', '#ff6a1f'], 1, { lit: 1, up: 4, g: 1, sp: .6, life: 1.6, s: .07 }); }  } }
+  if (templeDoor && S.door) { const b = heightAt(place3(4).x, place3(4).z) - 2.4; if (templeDoor.position.y > b) templeDoor.position.y = Math.max(b, templeDoor.position.y - dt * .9); } if (mastLamp && S.radio) mastLamp.visible = perf % 1.6 < .8;
+  for (const b of bottles) if (Math.random() < dt * 1.6 && Math.hypot(b.x - P.x, b.z - P.z) < 40) puff(b.x, b.m.position.y + .3, b.z, '#eafff2', 1, { lit: 1, up: .9, g: 0, sp: .2, s: .05, life: 1 });
+  if (raftM && P.fly !== 'raft' && S.raft) { raftM.position.y = .04 + Math.sin(perf * 1.3) * .05; raftM.rotation.z = Math.sin(perf * 1.1) * .03; } if (gliderM) gliderM.visible = P.fly === 'glide';
+}
+
+/* glider, zipline and raft */
+function openGlider() { P.fly = 'glide'; P.gt = .9; P.jWas = true; P.gv = Math.max(7, Math.hypot(P.vx, P.vz)); P.gy = view.yaw; P.gs = -Math.max(0, P.vy); P.bank = 0; P.charge = 0; P.swing = 0; pending = null; if (!gliderM) { gliderM = part('glider'); scene.add(gliderM); } play('swing', null, 1.4, .5); if (!S.flew) { S.flew = 1; say(touching ? 'Left thumb steers. Push up to dive, pull back to float. Arrow button to let go.' : 'A and D steer, W dives, S floats. Space lets go.'); } }
+function soar(dt) {
+  const [ix, iz] = input.move(), dive = clamp(-iz, -1, 1); P.bank = lerp(P.bank, clamp(ix, -1, 1), 1 - Math.exp(-dt * 4)); const dr = -P.bank * 1.25 * dt; P.gy += dr; if (!looks.size && !hadLock) view.yaw = turn(view.yaw, P.gy, 1 - Math.exp(-dt * 3)); else view.yaw += dr;
+  P.gv = lerp(P.gv, dive > 0 ? 10 + dive * 7 : 10 + dive * 3.5, 1 - Math.exp(-dt * 1.1)); let sink = dive > 0 ? 1.7 + dive * 4 : 1.7 + dive * .55; const q = place3(7), d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 13) sink = -7 * smooth(13, 5, d); if (P.y > 75) sink = Math.max(sink, 1); P.gs = lerp(P.gs, sink, 1 - Math.exp(-dt * 2.2));
+  P.vx = -Math.sin(P.gy) * P.gv; P.vz = -Math.cos(P.gy) * P.gv; P.x += P.vx * dt; P.z += P.vz * dt; P.y -= P.gs * dt; const r = Math.hypot(P.x, P.z); if (r > 204) { P.x *= 204 / r; P.z *= 204 / r; P.gy = turn(P.gy, Math.atan2(P.x, P.z), 1 - Math.exp(-dt * 3)); }
+  const h = heightAt(P.x, P.z); if (P.y - h < 6 && h > -1) { const a = P.x, b = P.z; collide(P, .5); if (Math.hypot(a - P.x, b - P.z) > .02) P.gv *= Math.exp(-dt * 5); }
+  P.face = P.gy; P.ground = false; P.swim = P.wasSwim = false; P.moving = 0; P.top = P.y; P.air = 100; S.stam = Math.min(100, S.stam + 9 * dt); if (Math.random() < dt * 1.2) play('swing', null, .22, .45);
+  if (P.y <= Math.max(h, h < -1.2 ? FLOAT : -9)) { P.y = Math.max(h, FLOAT); stopFly(); if (h > -1.2) { P.ground = true; P.vy = 0; play('land', null, .7); puff(P.x, P.y + .1, P.z, '#d9c08c', 9, { up: 1.6, sp: 2 }); } return; } const j = input.jump(); if ((P.gt -= dt) < 0 && j && !P.jWas) { stopFly(); P.vy = -1; P.soft = P.y - h < 5 ? 1 : 0; } P.jWas = j;
+}
+function rideZip() { P.fly = 'zip'; P.zu = 0; P.zv = 3; P.charge = 0; P.swing = 0; pending = null; play('metal', null, .7, 1.4); }
+function zipDown(dt) { const [x0, z0, x1, z1] = S.lm[9], L = Math.hypot(x1 - x0, z1 - z0); P.zv = Math.min(17, P.zv + 7 * dt); if (P.zu > .86) P.zv = Math.max(5, P.zv - 22 * dt); P.zu += P.zv * dt / L; const p = zipAt(Math.min(1, P.zu)); P.x = p.x; P.z = p.z; P.y = p.y - 2.25; P.face = Math.atan2(x0 - x1, z0 - z1); if (!looks.size && !hadLock) view.yaw = turn(view.yaw, P.face, 1 - Math.exp(-dt * 3)); P.vx = P.vz = P.vy = 0; P.ground = false; P.swim = P.wasSwim = false; P.moving = 0; P.top = P.y; if ((P.zs = (P.zs || 0) - dt) < 0) { P.zs = .16; play('metal', null, .16, 1.8 + P.zv * .04); } if (P.zu >= .985) { stopFly(); P.soft = 1; P.vy = 0; P.vx = -Math.sin(P.face) * 3; P.vz = -Math.cos(P.face) * 3; } }
+function showRaft() { if (!raftM) { raftM = part('raft'); raftM.oar = mesh(oar()); raftM.add(raftM.oar); scene.add(raftM); } raftM.visible = true; raftM.position.set(S.raft.x, .05, S.raft.z); raftM.rotation.set(0, S.raft.ry, 0); raftM.oar.position.set(.95, .5, .4); raftM.oar.rotation.set(1.2, 0, 0); }
+const shoreAt = () => { let b = null; if (P.x > 500) return b; for (let d = 1; d < 16; d += 1) for (let k = 0; k < 24; k++) { const x = P.x + Math.cos(k * .262) * d, z = P.z + Math.sin(k * .262) * d; if (heightAt(x, z) < -.85 && Math.hypot(x, z) < 204 && !ponds.some(q => Math.hypot(q.x - x, q.z - z) < 12) && Math.hypot(x, z) > 60) return { x, z }; } return b; };
+function launchRaft() { const q = shoreAt(); if (!q) return; S.raft = { x: q.x, z: q.z, ry: Math.atan2(-q.x, -q.z) }; showRaft(); play('splash', q); puff(q.x, .1, q.z, '#e6f6f6', 20, { up: 3, w: 1 }); }
+function boardRaft() { P.fly = 'raft'; P.rv = 0; P.steer = 0; P.swim = P.wasSwim = false; P.charge = 0; P.swing = 0; pending = null; view.yaw = S.raft.ry; play('clunk', null, .8); if (!S.rafted) { S.rafted = 1; say('Sharks leave you alone up here. Look for a mast sticking out of the water.'); } }
+function paddle(dt) {
+  const b = S.raft, [ix, iz] = input.move(), gas = clamp(-iz, -.5, 1); P.rv = lerp(P.rv, gas * (input.sprint() && S.stam > 5 ? 8.6 : 6.4), 1 - Math.exp(-dt * 1.2)); P.steer = lerp(P.steer, -ix, 1 - Math.exp(-dt * 4)); const dr = P.steer * .95 * dt; b.ry += dr; view.yaw += dr; if (P.rv > 1 && !looks.size && !hadLock) view.yaw = turn(view.yaw, b.ry, 1 - Math.exp(-dt * 1.5));
+  const x = b.x - Math.sin(b.ry) * P.rv * dt, z = b.z - Math.cos(b.ry) * P.rv * dt; if (heightAt(x, z) < -.4 && Math.hypot(x, z) < 205) { b.x = x; b.z = z; } else { P.rv *= -.2; if (Math.hypot(x, z) >= 205) say('The current is too strong out here'); }
+  const y = .05 + Math.sin(perf * 1.6) * .06; P.x = b.x + Math.sin(b.ry) * .3; P.z = b.z + Math.cos(b.ry) * .3; P.y = y + .25; P.face = b.ry; P.vx = P.vz = P.vy = 0; P.ground = true; P.swim = P.wasSwim = false; P.moving = 0; P.top = P.y; P.air = 100; S.stam = Math.min(100, S.stam + (input.sprint() && gas > .5 ? -6 : 10) * dt);
+  const w = Math.abs(gas) > .1 || Math.abs(ix) > .2 ? 1 : 0; P.row = (P.row || 0) + dt * 3.4 * w; raftM.position.set(b.x, y, b.z); raftM.rotation.set(-P.rv * .008 + Math.sin(perf * 1.9) * .02, b.ry, Math.sin(perf * 1.3) * .03 + P.steer * .04); raftM.oar.position.set(.95, .75, -.2 + Math.sin(P.row) * .5); raftM.oar.rotation.set(-Math.sin(P.row) * .7, 0, .35 + Math.max(0, Math.cos(P.row)) * .25); if (w && (P.rs = (P.rs || 0) - dt) < 0) { P.rs = 1.85; play('stroke', null, .9); puff(b.x + Math.cos(b.ry), .05, b.z - Math.sin(b.ry), '#dff2f2', 5, { up: 1.4, sp: 1 }); } if (Math.abs(P.rv) > 3 && Math.random() < dt * 12) puff(b.x + Math.sin(b.ry) * 1.7, .02, b.z + Math.cos(b.ry) * 1.7, '#dff2f2', 1, { up: .7, sp: 1 });
+}
+function stopFly() { const was = P.fly; P.fly = null; P.cool = .4; if (was === 'raft') { let q = null; for (let d = 1.6; d < 6 && !q; d += .7) for (let k = 0; k < 16 && !q; k++) { const x = P.x + Math.cos(k * .393) * d, z = P.z + Math.sin(k * .393) * d; if (heightAt(x, z) > -.9) q = { x, z }; } q ||= { x: P.x + Math.cos(P.face) * 1.8, z: P.z - Math.sin(P.face) * 1.8 }; P.x = q.x; P.z = q.z; P.y = Math.max(heightAt(q.x, q.z), FLOAT); P.top = P.y; P.ground = true; P.wasSwim = true; showRaft(); save(); } }
+const flyLabel = () => P.fly === 'raft' ? 'Step off the raft' : P.fly === 'zip' ? '' : 'Let go of the glider';
+const fly = dt => P.fly === 'glide' ? soar(dt) : P.fly === 'zip' ? zipDown(dt) : paddle(dt);
+function poseFly() {
+  hero.g.rotation.order = 'YXZ'; hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.set(0, P.face, 0); animate(hero, 0, 0, {}); trail.visible = false; const r = P.fly === 'raft', s = Math.sin(P.row || 0); for (const k of HANDS) held[k].visible = false; held.torch.visible = false; held.lantern.visible = !!S.torch && has('lantern'); showGear(true); hero.head.position.z = 0;
+  if (r) { hero.legL.rotation.x = .25; hero.legR.rotation.x = -.2; hero.shinL.rotation.x = -.2; hero.shinR.rotation.x = -.1; hero.torso.rotation.x = -.18 - s * .12; hero.armR.rotation.x = .9 + s * .45; hero.armL.rotation.x = 1 + s * .45; hero.armL.rotation.z = .45; hero.foreL.rotation.x = hero.foreR.rotation.x = .45; hero.head.rotation.x = 0; return; }
+  hero.armL.rotation.set(2.75, 0, -.12); hero.armR.rotation.set(2.75, 0, .12); hero.foreL.rotation.x = hero.foreR.rotation.x = .25; const w = Math.sin(perf * 3) * .06; if (P.fly === 'zip') { hero.g.rotation.x = -.12; hero.legL.rotation.x = .9 + w; hero.legR.rotation.x = .75 - w; hero.shinL.rotation.x = hero.shinR.rotation.x = -.9; return; }
+  hero.g.rotation.x = -.75 - clamp((P.gv - 10) * .03, -.15, .25); hero.g.rotation.z = -P.bank * .45; hero.legL.rotation.x = -.25 + w; hero.legR.rotation.x = -.18 - w; hero.shinL.rotation.x = -.25; hero.shinR.rotation.x = -.35; hero.head.rotation.x = .55; hero.g.position.y += .1; gliderM.position.set(P.x - Math.sin(P.face) * 1.25, P.y + 2.35, P.z - Math.cos(P.face) * 1.25); gliderM.rotation.set(-clamp((P.gv - 10) * .03, -.12, .25), P.face, -P.bank * .45, 'YXZ');
+}
+
+/* the map */
+function mapPaper() {
+  if (mapBase && mapSeed === S.seed) return mapBase; const n = 330, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, st = SIZE / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) * st - half, z = (j + .5) * st - half, h = heightAt(x, z), sl = heightAt(x - 1.3, z - 1.3) - heightAt(x + 1.3, z + 1.3), gr = hash(i, j) * 9; let r, q, b; if (h < 0) { const k = clamp(-h / 7, 0, 1); r = lerp(150, 84, k); q = lerp(184, 136, k); b = lerp(170, 138, k); if (h > -.35) { r = q = 70; b = 62; } } else { const k = clamp(h / 40, 0, 1), w = h < 2.6 ? 1 : 0; r = w ? 222 : lerp(158, 196, k); q = w ? 198 : lerp(168, 178, k); b = w ? 146 : lerp(106, 146, k); const s = clamp(-sl * 20, -44, 40); r += s; q += s; b += s; if (h > 3 && Math.floor(h / 6) !== Math.floor(heightAt(x + st, z) / 6)) { r -= 34; q -= 34; b -= 30; } } const p = (j * n + i) * 4; d[p] = r + gr; d[p + 1] = q + gr; d[p + 2] = b + gr; d[p + 3] = 255; }
+  g.putImageData(im, 0, 0); g.fillStyle = 'rgba(54,84,44,.5)'; for (const o of res) if (o.rad && TYPES[o.type].tool === 'axe' && !rocky(o.type) && !(o.gone > 1e8)) { g.beginPath(); g.arc((o.x + half) / st, (o.z + half) / st, 1.5, 0, 7); g.fill(); } mapSeed = S.seed; return mapBase = c;
+}
+function drawMap() {
+  const c = $('mapC'), w = c.clientWidth || 500, r = Math.min(2, devicePixelRatio || 1), W = Math.round(w * r); c.width = c.height = W; const g = c.getContext('2d'), k = W / SIZE, X = v => (v + half) * k, fog = document.createElement('canvas'); fog.width = fog.height = SEEN;
+  g.drawImage(mapPaper(), 0, 0, W, W); const fg = fog.getContext('2d'), im = fg.createImageData(SEEN, SEEN); for (let i = 0; i < seen.length; i++) { im.data[i * 4] = 226; im.data[i * 4 + 1] = 209; im.data[i * 4 + 2] = 170; const x = i % SEEN, y = Math.floor(i / SEEN); let n = 0, w2 = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (x + a >= 0 && x + a < SEEN && y + b >= 0 && y + b < SEEN) { const q = (a ? 1 : 2) * (b ? 1 : 2); w2 += q; n += q * seen[i + a + b * SEEN]; } im.data[i * 4 + 3] = 255 * (1 - smooth(.25, .95, n / w2)); } fg.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; { const f2 = document.createElement('canvas'); f2.width = f2.height = SEEN * 4; const q = f2.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(fog, 0, 0, SEEN * 4, SEEN * 4); g.drawImage(f2, 0, 0, W, W); }
+  g.strokeStyle = 'rgba(92,66,36,.16)'; g.lineWidth = r; for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(i * W / 8, 0); g.lineTo(i * W / 8, W); g.moveTo(0, i * W / 8); g.lineTo(W, i * W / 8); g.stroke(); } const e = g.createRadialGradient(W / 2, W / 2, W * .42, W / 2, W / 2, W * .74); e.addColorStop(0, 'rgba(90,58,24,0)'); e.addColorStop(1, 'rgba(90,58,24,.5)'); g.fillStyle = e; g.fillRect(0, 0, W, W);
+  const known = (x, z) => seen[Math.floor((z + half) / SCELL) * SEEN + Math.floor((x + half) / SCELL)], fs = Math.max(12.5, w * .024) * r, used = [], names = [], dot = (ic, x, z, col, s = 1, name) => { const q = 20 * r * s * Math.max(1, w / 620), a = X(x), b = X(z); g.save(); g.fillStyle = '#f7ecd0'; g.strokeStyle = '#3d2a17'; g.lineWidth = 1.6 * r; g.beginPath(); g.arc(a, b, q * .66, 0, 7); g.fill(); g.stroke(); g.translate(a - q * .43, b - q * .43); g.scale(q * .86 / 24, q * .86 / 24); g.fillStyle = col; g.fill(pathCache[ic] ||= new Path2D(ICON[ic]), 'evenodd'); g.restore();
+    if (name) names.push(() => { g.font = `700 ${fs}px "Barlow Semi Condensed",sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 * r; g.lineJoin = 'round'; g.strokeStyle = 'rgba(247,236,208,.92)'; const t = g.measureText(name).width / 2, tx = clamp(a, t + 6, W - t - 6); let ty = b + q * .66 + fs; if (used.some(u => Math.abs(u[0] - tx) < u[2] + t && Math.abs(u[1] - ty) < fs)) ty = b - q * .66 - fs * .35; used.push([tx, ty, t]); g.strokeText(name, tx, ty); g.fillStyle = '#3d2a17'; g.fillText(name, tx, ty); }); };
+  for (const q of ponds) if (known(q.x, q.z)) dot('drop', q.x, q.z, '#2b7f9e', .72); for (const q of caves) if (known(q.ex, q.ez)) dot('cave', q.ex, q.ez, '#6b4d99', .8); if (S.lm[9] && S.found.includes('mast')) { const [a, b, x, z] = S.lm[9]; g.setLineDash([5 * r, 4 * r]); g.strokeStyle = '#3d2a17'; g.lineWidth = 1.8 * r; g.beginPath(); g.moveTo(X(a), X(b)); g.lineTo(X(x), X(z)); g.stroke(); g.setLineDash([]); }
+  if (known(summit.x, summit.z)) dot('chest', summit.x, summit.z, S.looted ? '#8c7a5c' : '#a8641c', .8, 'Summit'); dot('boat', boat.x, boat.z, '#a8641c', .85); if (S.site) dot('camp', S.site.x, S.site.z, '#4a7a2e', .85); if (S.raft) dot('raft', S.raft.x, S.raft.z, '#2b7f9e', .85); { const b = built.find(b => b.k === 'shelter') || built.find(b => b.k === 'bed') || fires.filter(f => !f.theirs).at(-1); if (b) dot('shelter', b.x, b.z, '#b13c26', .95); } for (const f of folk) if (f.met) dot('person', f.x, f.z, '#33586b', .62);
+  mapHits = []; for (const p of PLACES) { const got = S.found.includes(p.id), rum = S.rum.includes(p.id); if (!got && !rum) continue; const ends = p.id === 'tunnel' && got ? S.tun ? [3, 8] : [placeAt('tunnel')] : [p.id === 'tunnel' ? 3 : PLACES.indexOf(p)]; for (const i of ends) { const q = typeof i === 'number' ? place3(i) : i; if (S.goTo === p.id) { g.strokeStyle = '#d2571b'; g.lineWidth = 3 * r; g.beginPath(); g.arc(X(q.x), X(q.z), 20 * r, 0, 7); g.stroke(); } dot(got ? p.icon : 'ask', q.x, q.z, got ? '#8a2f1c' : '#d2571b', 1.1, got ? p.name.replace(/^The /, '').replace(/^./, a => a.toUpperCase()) : 'Rumour'); mapHits.push({ id: p.id, x: X(q.x) / r, y: X(q.z) / r }); } }
+  for (const f of names) f();
+  const at = caveOf(P.x), px = X(at ? at.ex : P.x), pz = X(at ? at.ez : P.z); g.save(); g.translate(px, pz); g.rotate(-view.yaw); g.fillStyle = '#d2571b'; g.strokeStyle = '#fff'; g.lineWidth = 2 * r; g.beginPath(); g.moveTo(0, -11 * r); g.lineTo(7.5 * r, 8 * r); g.lineTo(0, 4 * r); g.lineTo(-7.5 * r, 8 * r); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = `700 ${fs * 1.25}px "Stardos Stencil",serif`; g.textAlign = 'center'; g.fillStyle = '#3d2a17'; g.fillText('N', W - 20 * r, 30 * r); g.beginPath(); g.moveTo(W - 20 * r, 36 * r); g.lineTo(W - 25 * r, 50 * r); g.lineTo(W - 15 * r, 50 * r); g.fill();
+  let land = 0, got = 0; for (let j = 0; j < SEEN; j++) for (let i = 0; i < SEEN; i++) if (heightAt((i + .5) * SCELL - half, (j + .5) * SCELL - half) > 0) { land++; got += seen[j * SEEN + i]; }
+  $('mapP').textContent = S.goTo ? `Following ${S.found.includes(S.goTo) ? PLACES.find(p => p.id === S.goTo).name.toLowerCase() : 'a rumour'}. Tap it again to stop.` : S.found.length + S.rum.length ? 'Tap a landmark or a rumour to follow it.' : 'The map draws itself as you walk. Bottles on the beach hold rumours.';
+  $('mapN').textContent = `Explored ${Math.round(got / land * 100)}%. Landmarks ${S.found.length} of 8. Story ${S.notes.length} of ${NOTE_IDS.length}. Treasures ${S.relics.length} of 8.`;
+  $('mapJ').innerHTML = S.notes.length ? '<h3>Journal</h3>' + S.notes.map(id => `<button data-n="${id}">${icon(id[0] === 'b' && id[1] >= 0 ? 'bottle' : id[0] === 'r' && id[1] >= 0 ? 'mast' : PLACES.find(p => p.id === id).icon)}<span>${NOTES[id][0]}</span></button>`).join('') : '';
+}
+$('mapC').addEventListener('click', e => { const b = $('mapC').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, h = mapHits.map(q => ({ ...q, d: Math.hypot(q.x - x, q.y - y) })).sort((a, b) => a.d - b.d)[0]; if (!h || h.d > 34) return; S.goTo = S.goTo === h.id ? null : h.id; sfx.take(); drawMap(); });
+$('mapJ').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) readNote(b.dataset.n); });
+$('mapX').addEventListener('click', () => close()); $('noX').addEventListener('click', closeNote);
+const openMap = () => { if (mode === 'play') { stopPlacing(); play('bag', null, .8, 1.3); show('map'); } };
+$('bMap').addEventListener('click', openMap);
+let powWas = '';
+function drawPowers() {                          // the round buttons for things you can use at any time
+  const l = []; if (S.call > 0 && S.call < 6) l.push(['radio', 'mast', 'Answer', 'H', 1]); if (relicHas(5)) l.push(['watch', 'watch', 'Slow time', 'G', !(S.watchAt > S.day * 600 + S.t * 600)]); if (relicHas(2)) l.push(['ship', 'bell', 'Ship’s bell', 'V', S.rang !== S.day]); const s = JSON.stringify([l, touching]); if (s === powWas) return; powWas = s;
+  $('powers').innerHTML = l.map(([id, ic, n, key, on]) => `<button data-p="${id}" class="${on ? 'ok' : ''}${id === 'radio' ? ' ring' : ''}" aria-label="${n}" aria-disabled="${!on}">${icon(ic)}${touching ? '' : `<small>${key}</small>`}</button>`).join('');
+}
+$('powers').addEventListener('pointerdown', e => { const b = e.target.closest('[data-p]'); if (b) { e.preventDefault(); e.stopPropagation(); usePower(b.dataset.p); } });
+function trail3() {                              // the third line of the goal: something out there to go and see
+  if (P.x > 500) return ''; const say2 = (q, n) => { const t = Math.atan2(-(q.x - P.x), -(q.z - P.z)) - view.yaw, a = Math.atan2(Math.sin(t), Math.cos(t)); return `${n}: ${Math.round(Math.hypot(q.x - P.x, q.z - P.z))} m, ${Math.abs(a) < .5 ? 'ahead' : Math.abs(a) > 2.4 ? 'behind you' : a > 0 ? 'to your left' : 'to your right'}`; };
+  if (S.goTo) return say2(placeAt(S.goTo), S.found.includes(S.goTo) ? PLACES.find(p => p.id === S.goTo).name : 'Rumour'); const b = bottles.map(b => ({ b, d: Math.hypot(b.x - P.x, b.z - P.z) })).sort((a, b) => a.d - b.d)[0]; if (b && b.d < 60) return say2(b.b, 'Something glints on the beach'); if (S.rum.length) return S.rum.length === 1 ? 'A rumour is marked on your map' : `${S.rum.length} rumours are marked on your map`; return '';
+}
+const nearSecret = () => { const l = [...bottles, ...PLACES.filter(p => !S.found.includes(p.id)).map(p => placeAt(p.id))]; return l.sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; };
+const relicLines = () => S.relics.map(i => `<li><b>${RELICS[i]}</b> ${POWERS[i]}</li>`).join('');
 
 /* ---------- input ---------- */
 const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, looks = new Map(); let mouseAct = false, btnAct = false, wantJump = false, holdJump = false, canLock = true, dragged = 0;
@@ -2490,9 +2820,10 @@ $('list').addEventListener('click', e => { const b = e.target.closest('[data-r]'
 function pause() { if (mode !== 'play') return; save(); help(); $('spd').textContent = fps ? `Running at ${Math.round(fps)} frames a second, ${detail || !sun.castShadow ? 'with less detail to keep it smooth' : 'full detail'}.` : ''; show('paused'); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
-  if (['craft', 'bag', 'talk', 'people'].includes(mode) && ['KeyC', 'KeyB', 'KeyE', 'KeyF', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); return close(); } if (mode === 'paused' && e.code === 'Escape') return close(); if (mode !== 'play') return;
+  if (mode === 'note' && ['KeyE', 'KeyM', 'Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); return closeNote(); } if (mode === 'map' && e.code === 'KeyM') return close();
+  if (['craft', 'bag', 'talk', 'people', 'map'].includes(mode) && ['KeyC', 'KeyB', 'KeyE', 'KeyF', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); return close(); } if (mode === 'paused' && e.code === 'Escape') return close(); if (mode !== 'play') return;
   if (['Space', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); keys[e.code] = true;
-  if (e.code === 'KeyR') dodge(); if (e.code === 'KeyC') toggleBar(); if (e.code === 'Tab') { e.preventDefault(); stopPlacing(); show('craft'); } if (e.code === 'KeyT') torch(); if (e.code === 'KeyQ') stopPlacing(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code === 'KeyF') return show('people'); if (e.code === 'KeyB') { chest = null; show('bag'); } const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 7) craftBar ? tapBar(n - 1) : useSlot(n - 1);
+  if (e.code === 'KeyM') return openMap(); if (e.code === 'KeyG') usePower('watch'); if (e.code === 'KeyV') usePower('ship'); if (e.code === 'KeyH') usePower('radio'); if (e.code === 'KeyR') dodge(); if (e.code === 'KeyC') toggleBar(); if (e.code === 'Tab') { e.preventDefault(); stopPlacing(); show('craft'); } if (e.code === 'KeyT') torch(); if (e.code === 'KeyQ') stopPlacing(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code === 'KeyF') return show('people'); if (e.code === 'KeyB') { chest = null; show('bag'); } const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 7) craftBar ? tapBar(n - 1) : useSlot(n - 1);
 });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => input.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); AC?.suspend?.(); } else AC?.resume?.().catch(() => {}); });
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(n, () => { if (AC && AC.state !== 'running') audioOn(); }, true);   // iPad and iPhone only let sound start as a finger lifts, and Continue on the website opens the game without a touch
@@ -2501,9 +2832,9 @@ for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventLi
 /* ---------- saving ---------- */
 const linked = new URLSearchParams(location.search), onIsland = () => { if (linked.size) history.replaceState(null, '', '?continue'); };   // the website's buttons open ?new or ?continue; a reload then carries on
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-function pack() { return { ...S, x: P.x, z: P.z, yaw: view.yaw, gone: res.filter(o => o.gone).map(o => [o.id, o.gone]), builds: built.map(({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl }) => ({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl })), drops: drops.map(({ k, n, x, z, auto }) => ({ k, n, x, z, auto })), spawnLeft, folk: folk.map(saveFolk) }; }
+function pack() { return { ...S, seen: packSeen(), x: P.x, z: P.z, yaw: view.yaw, gone: res.filter(o => o.gone).map(o => [o.id, o.gone]), builds: built.map(({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl }) => ({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl })), drops: drops.map(({ k, n, x, z, auto }) => ({ k, n, x, z, auto })), spawnLeft, folk: folk.map(saveFolk) }; }
 function save(k = 'deadtide-save') { if (['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode)) store(k, pack()); }
-function clearMobs() { dropKing(); P.ride = null; P.soft = 0; cine = redK = tideK = 0; waveWas = -1; wave = rock = null; burning = []; kRing.visible = kRock.visible = kCirc.visible = false; for (const m of [...monsters, ...boars]) { scene.remove(m.rig.g); m.rig.skel?.dispose(); } monsters = []; boars = []; for (const f of falling) scene.remove(f.p); falling = []; for (const f of folk) scene.remove(f.rig.g); folk = []; for (const q of shots) scene.remove(q.a); shots = []; for (const m of corpses) scene.remove(m.rig.g); corpses = []; Object.assign(P, { roll: 0, safe: 0, charge: 0, counter: 0, kick: 0, heavy: 0 }); freeze = slowT = 0; dropSkeeter(); skeetN = 0; seaIn = 6; pending = null; target = null; }
+function clearMobs() { dropKing(); P.ride = null; P.fly = null; soon = null; stoneT = 0; if (raftM) raftM.visible = false; P.soft = 0; cine = redK = tideK = 0; waveWas = -1; wave = rock = null; burning = []; kRing.visible = kRock.visible = kCirc.visible = false; for (const m of [...monsters, ...boars]) { scene.remove(m.rig.g); m.rig.skel?.dispose(); } monsters = []; boars = []; for (const f of falling) scene.remove(f.p); falling = []; for (const f of folk) scene.remove(f.rig.g); folk = []; for (const q of shots) scene.remove(q.a); shots = []; for (const m of corpses) scene.remove(m.rig.g); corpses = []; Object.assign(P, { roll: 0, safe: 0, charge: 0, counter: 0, kick: 0, heavy: 0 }); freeze = slowT = 0; dropSkeeter(); skeetN = 0; seaIn = 6; pending = null; target = null; }
 function upgrade(d) { return toBigIsland(upgrade1(d)); }
 function toBigIsland(d) {                      // older saves were on the small island: keep the pack and boat, hand back what was built
   if (d.v >= 3) return { ...d, v: 4 }; const n = { ...d, v: 4, builds: [], drops: [], looted: 0 }, back = {}, add = (k, c) => back[k] = (back[k] || 0) + c; delete n.gone;
@@ -2523,7 +2854,7 @@ function giveBack() {
 }
 const STAGES1 = [{ stone: 12 }, { wood: 20 }, { fibre: 10, hide: 2 }];
 function load(d) {
-  d = upgrade(d); stopPlacing(); clearMobs(); chest = null; craftBar = false; S = Object.assign(fresh(d.seed), JSON.parse(JSON.stringify(d))); fitPack(); buildWorld(S.seed); for (const [id, g] of d.gone || []) if (res[id]) { res[id].gone = g; place(res[id]); } for (const b of S.builds) addBuild({ ...b }); S.builds = []; giveBack(); for (const q of S.drops) addDrop(q.k, q.n, q.x, q.z).auto = q.auto; S.drops = [];
+  d = upgrade(d); stopPlacing(); clearMobs(); chest = null; craftBar = false; S = Object.assign(fresh(d.seed), JSON.parse(JSON.stringify(d))); fitPack(); buildWorld(S.seed); for (const [id, g] of d.gone || []) if (res[id]) { res[id].gone = g; place(res[id]); } P.x = d.gone ? d.x : spawn.x; P.z = d.gone ? d.z : spawn.z; addSecrets(); for (const b of S.builds) addBuild({ ...b }); S.builds = []; giveBack(); for (const q of S.drops) addDrop(q.k, q.n, q.x, q.z).auto = q.auto; S.drops = [];
   P.car = null; if (!d.gone) { P.x = spawn.x; P.z = spawn.z; view.yaw = Math.atan2(spawn.x, spawn.z); } else { P.x = d.x; P.z = d.z; view.yaw = d.yaw || 0; } view.pitch = -.2; P.y = heightAt(P.x, P.z); P.face = view.yaw; P.vx = P.vz = P.vy = 0; P.ground = true; P.hurt = 0; P.swim = P.wasSwim = false; P.air = 100; P.top = -99; spawnLeft = d.spawnLeft || 0; spawnIn = 2; wasNight = isNight();
   addMounds(); loadFolk(S.folk); dress(); held.now = weapon(); showBoat(); addAnimals(); addBirds(); addSeaLife(); hudDirty = true;
 }
@@ -2539,8 +2870,8 @@ function newDay() {
   for (const b of built) if (b.k === 'barrel') b.n = 6;
   folkDawn(); S.day++; for (const o of res) if (o.gone && o.gone <= S.day && Math.hypot(o.x - P.x, o.z - P.z) > 5) { let ok = true; for (const b of built) if (Math.hypot(b.x - o.x, b.z - o.z) < (b.k === 'shelter' ? 4.5 : 2.2)) ok = false; if (ok) { o.gone = 0; place(o); } } for (const b of boars) if (b.shorn && b.shorn <= S.day) b.shorn = 0; { const c = boars.find(b => b.kind === 'fowl' && b.male); play('crow', c && Math.hypot(c.x - P.x, c.z - P.z) < 60 ? c : { x: P.x + 25, z: P.z + 14 }, 1.6, 1, 4); } moreAnimals();
 }
-function win() { if (P.car) getOut(); for (const f of folk) f.rig.g.visible = f.met; mode = 'ending'; show('ending'); ending = 0; S.torch = 0; S.t = .29; boatG.parts[0].visible = false; for (const k in toolGeo) held[k].visible = false; sfx.dawn(); }
-function die() { if (P.car) getOut(); S.hp = 0; $('why').textContent = `${cause || 'The island won'} on day ${S.day}, after ${S.kills} ${S.kills === 1 ? 'kill' : 'kills'}.`; stopPlacing(); play('dead'); show('dead'); }
+function win() { if (P.car) getOut(); if (P.fly) stopFly(); for (const f of folk) f.rig.g.visible = f.met; mode = 'ending'; show('ending'); ending = 0; S.torch = 0; S.t = .29; boatG.parts[0].visible = false; for (const k in toolGeo) held[k].visible = false; sfx.dawn(); }
+function die() { if (saved()) return; if (P.car) getOut(); if (P.fly) stopFly(); S.hp = 0; $('why').textContent = `${cause || 'The island won'} on day ${S.day}, after ${S.kills} ${S.kills === 1 ? 'kill' : 'kills'}.`; stopPlacing(); play('dead'); show('dead'); }
 function tick(dt) {
   S.t += dt / 600 * (!isNight() ? 1 : redNight() ? king?.st === 'die' ? 0 : .8 : S.redDone === S.day ? 3.5 : 1.35); if (S.t >= 1) S.t -= 1;
   const n = isNight();
@@ -2553,9 +2884,9 @@ function tick(dt) {
   target = findTarget(); if (placing) stepPlacing(); stepAct(dt); stepCorpses(dt); wantJump = false;
   for (const d of drops) if (d.auto && Math.hypot(d.x - P.x, d.z - P.z) < 1.5) { const left = stow(S.pack, d.k, d.n); if (left < d.n) { say(`+${d.n - left} ${NAMES[d.k].toLowerCase()}`); sfx.take(); hudDirty = true; } if (left) { d.n = left; d.auto = 0; say('Backpack full'); } else { world.remove(d.m); d.n = 0; } }
   if (drops.some(d => !d.n)) drops = drops.filter(d => d.n);
-  stepFolks(dt); stepSeaLife(dt); stepSeaSpawns(dt); stepSkeeter(dt); stepShots(dt); for (const m of monsters) if (!m.dead) stepMonster(m, dt); monsters = monsters.filter(m => !m.dead); for (const b of boars) stepBoar(b, dt); stepBirds(dt); stepSwarms(dt); boars = boars.filter(b => !b.dead);
+  stepSecrets(dt); if (mode !== 'play') return; stepFolks(dt); stepSeaLife(dt); stepSeaSpawns(dt); stepSkeeter(dt); stepShots(dt); for (const m of monsters) if (!m.dead) stepMonster(m, watchT > 0 ? dt * .15 : dt); monsters = monsters.filter(m => !m.dead); for (const b of boars) stepBoar(b, dt); stepBirds(dt); stepSwarms(dt); boars = boars.filter(b => !b.dead);
   for (const f of fires) if (f.fuel > 0) { f.fuel -= dt; if (f.fuel <= 0 && !f.theirs) say('A campfire has gone out'); }
-  S.food = Math.max(0, S.food - dt * .15 * (P.sprint ? 1.6 : 1)); S.water = Math.max(0, S.water - dt * .19 * (P.sprint ? 1.6 : 1));
+  const jade = relicHas(7) ? .67 : 1; S.food = Math.max(0, S.food - dt * .15 * jade * (P.sprint ? 1.6 : 1)); S.water = Math.max(0, S.water - dt * .19 * jade * (P.sprint ? 1.6 : 1));
   if (S.venom > 0) { S.venom -= dt; if (S.hp > 8) S.hp -= dt * 1.1; if (Math.random() < dt * 1.5) puff(P.x, P.y + 1.2, P.z, '#7fae3a', 1, { up: .6, s: .04 }); }
   if (S.food <= 0 || S.water <= 0) { S.hp -= dt * 1.4; cause = `${who || 'You'} ran out of ${S.water <= 0 ? 'water' : 'food'}`; } else if (S.food > 45 && S.water > 45) S.hp = Math.min(100, S.hp + dt * .4);
   if (S.hp <= 0) return die(); if ((saveIn -= dt) < 0) { saveIn = 12; save(); }
@@ -2570,6 +2901,7 @@ function visuals(dt) {                          // everything that moves whether
   for (const b of built) if (b.k === 'post' || b.k === 'furnace') { flicker(b.f, b.k === 'post' ? .42 : .32); const [x, z] = outOf(b, 0, b.k === 'post' ? 0 : 1); list.push([x, b.y + (b.k === 'post' ? 2.2 : .7), z, b.k === 'post' ? 20 : 9]); }
   for (const b of built) if (b.k === 'car') { if (P.car !== b && b.fuel > 0 && b.puffT > 0) b.puffT = 0; if (P.car === b && isNight()) list.unshift([b.x - Math.sin(b.ry) * 4.5, b.y + 1.5, b.z - Math.cos(b.ry) * 4.5, 42]); }
   for (const b of shacks()) if (b.lvl > 1) { if (isNight()) { const [x, z] = outOf(b, .78, 2.6); list.push([x, b.y + 1.9, z, 16]); } if (Math.random() < dt * 2.2 && far(b, P) < 50) { const [x, z] = outOf(b, SHACK.W + .42, -.9); puff(x, b.y + (b.lvl > 3 ? 7.3 : 4.4), z, ['#a9a9a6', '#8b8b88'], 1, { up: 1.2, g: -.8, sp: .3, s: .16, life: 2 }); } }
+  drawSecrets(dt, list);
   if (S.torch && held.lantern.visible) { const v = held.lantern.getWorldPosition(V()); list.unshift([v.x, v.y + .3, v.z, 38]); }
   if (S.torch && held.torch.visible) { flicker(held.flame, .34); const v = held.flame.getWorldPosition(V()); list.unshift([v.x, v.y + .2, v.z, 15]); }
   list.sort((a, b) => Math.hypot(a[0] - camera.position.x, a[2] - camera.position.z) - Math.hypot(b[0] - camera.position.x, b[2] - camera.position.z)); lamps.forEach((l, i) => { const q = list[i]; l.intensity = q ? q[3] * (1 + Math.sin(perf * 12 + i) * .08) * lerp(1, .35, U.uDay.value) : 0; if (q) { l.position.set(q[0], q[1], q[2]); l.distance = q[3] > 30 ? 30 : 17; } });
@@ -2586,7 +2918,7 @@ function aimCamera(dt) {
     boatG.position.set(bx, y, bz); boatG.rotation.set(Math.sin(perf * 1.3) * .03, boat.ry, Math.sin(perf) * .05); P.x = bx - c * 1.1; P.z = bz - n * 1.1; hero.g.position.set(P.x, y + .33, P.z); hero.g.rotation.y = boat.ry + smooth(4, 5.5, ending) * 3.14; animate(hero, 0, 0, { armR: ending > 4.5 ? 2.7 + Math.sin(perf * 7) * .3 : undefined }); if (ending > 4.5) hero.armR.rotation.z = .3; hero.torso.rotation.x = hero.head.rotation.x = 0;
     const k = 7 + ending * .35; camera.position.set(boat.x + c * (q * .8 - 6.5) - n * k * .75, 2.6 + ending * .12, boat.z + n * (q * .8 - 6.5) + c * k * .75); camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.5); camera.lookAt(bx, y + 1.9, bz); return;
   }
-  const cp = Math.cos(view.pitch), fx = -Math.sin(view.yaw) * cp, fy = Math.sin(view.pitch), fz = -Math.cos(view.yaw) * cp, sh = port ? .15 : .55, tx = P.x + Math.cos(view.yaw) * sh, ty = P.y + 1.7, tz = P.z - Math.sin(view.yaw) * sh; let d = (port ? 5.2 : 4.3) + (P.car ? 2.8 : 0);
+  const cp = Math.cos(view.pitch), fx = -Math.sin(view.yaw) * cp, fy = Math.sin(view.pitch), fz = -Math.cos(view.yaw) * cp, sh = port ? .15 : .55, tx = P.x + Math.cos(view.yaw) * sh, ty = P.y + 1.7, tz = P.z - Math.sin(view.yaw) * sh; let d = (port ? 5.2 : 4.3) + (P.car ? 2.8 : P.fly ? 3.2 : 0);
   for (let q = .5; q < d; q += .25) if (ty - fy * q < Math.max(heightAt(tx - fx * q, tz - fz * q) + .35, P.swim ? -99 : .3)) { d = Math.max(.8, q - .25); break; }
   const cave = caveOf(P.x); if (cave) for (let q = .4; q < d; q += .2) { const x = tx - fx * q, z = tz - fz * q; if (z > cave.exit.z - .6 || wallDist(x, z) > -.5 || ty - fy * q > caveGrid(cave, cave.hi, x, z) - .35) { d = Math.max(.7, q - .3); break; } }
   const home = shackAt(P.x, P.z);              // indoors: lift off the roof and any wall between you and the camera
@@ -2660,8 +2992,8 @@ function loop(now) {
 function boot(d) {
   const l = read('deadtide-look'); if (l?.look) { for (const k in LOOKS) if (Number.isInteger(l.look[k])) look[k] = clamp(l.look[k], 0, (LOOKS[k].opts || LOOKS[k].sw).length - 1); who = String(l.who || '').slice(0, 16); }
   if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); setTimeout(makeSounds, 600);
-window.deadtide = { get king() { return king; }, raiseKing, stepRed, redDay, redNight, waveNow, grabArm, fireBallista, ringBell, get shots() { return shots; }, get redK() { return redK; }, get cine() { return cine; }, set cine(v) { cine = v; }, dodge, stepAct, strike, blow, ease, mus, danger, stepMusic, get corpses() { return corpses; }, get detail() { return detail; }, get freeze() { return freeze; }, get slowT() { return slowT; }, input, KIN, addAnimal, spook, beastRig, stepBoar, poseAnimal, get flock() { return flock; }, get swarms() { return swarms; }, play, loops, bank, SND, stepAudio, audioOn, underfoot, get audio() { return { AC, out, unmade, voices, heard }; }, addSkeeter, stepSkeeter, swat, get skeeter() { return skeeter; }, seaRig, bendSpine, stepSeaMonster, get seaIn() { return seaIn; }, toggleBar, tapBar, get barIds() { return barIds; }, stopPlacing, finishPlace, get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
+window.deadtide = { PLACES, NOTES, chooseSpots, place3, placeAt, readNote, closeNote, usePower, look3, openGlider, rideZip, boardRaft, stopFly, launchRaft, shoreAt, openMap, drawMap, zipAt, heightAt, die, get seen() { return seen; }, get bottles() { return bottles; }, get idols() { return idols; }, get watchT() { return watchT; }, get spawn() { return spawn; }, get peaks() { return peaks; }, get res2() { return res; }, get king() { return king; }, raiseKing, stepRed, redDay, redNight, waveNow, grabArm, fireBallista, ringBell, get shots() { return shots; }, get redK() { return redK; }, get cine() { return cine; }, set cine(v) { cine = v; }, dodge, stepAct, strike, blow, ease, mus, danger, stepMusic, get corpses() { return corpses; }, get detail() { return detail; }, get freeze() { return freeze; }, get slowT() { return slowT; }, input, KIN, addAnimal, spook, beastRig, stepBoar, poseAnimal, get flock() { return flock; }, get swarms() { return swarms; }, play, loops, bank, SND, stepAudio, audioOn, underfoot, get audio() { return { AC, out, unmade, voices, heard }; }, addSkeeter, stepSkeeter, swat, get skeeter() { return skeeter; }, seaRig, bendSpine, stepSeaMonster, get seaIn() { return seaIn; }, toggleBar, tapBar, get barIds() { return barIds; }, stopPlacing, finishPlace, get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
   if (!window.__still) requestAnimationFrame(t => { last = t; loop(t); });
 }
-const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode) ? { save: pack() } : {});
+const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people', 'map', 'note'].includes(mode) ? { save: pack() } : {});
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});

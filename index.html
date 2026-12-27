@@ -49,7 +49,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #times button{font-weight:600;opacity:.75;min-width:44px}
 #times button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 
-#day{background:var(--sand)}
+#day,#explore{background:var(--sand)}
 .trio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px 24px;margin-top:36px}
 .trio>div:first-child{grid-column:1/-1}.trio>div{grid-column:span 6}
 .trio img{aspect-ratio:16/9}.trio>div:first-child img{aspect-ratio:21/9;object-position:50% 80%}
@@ -148,6 +148,16 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   </div>
 </div></section>
 
+<section id="explore" class="band"><div class="in">
+  <h2>The island is hiding something</h2>
+  <p class="lead">Your map draws itself as you walk. Eight landmarks are out there, and the bottles on the beach and the logbooks inside them tell you what happened here.</p>
+  <div class="trio">
+    <div><img src="img/glider.jpg" alt="The castaway hangs from a glider above a glowing volcano vent, with forest and sea below" loading="lazy"><h3>Fly off the mountain</h3><p>Find silk in the crashed plane, then build a glider from 6 wood, 8 fibre and 2 hide. A raft takes 14 wood and 8 fibre, and sharks leave it alone.</p></div>
+    <div><img src="img/temple.jpg" alt="A mossy stepped temple in a jungle clearing, with carved standing stones in front" loading="lazy"><h3>Open the jungle temple</h3><p>The door is shut and the stones are carved. Each of the island’s eight treasures gives you a power of its own.</p></div>
+    <div><img src="img/lighthouse.jpg" alt="A striped lighthouse on the shore at night, its beam crossing the sky" loading="lazy"><h3>Relight the lighthouse</h3><p>It takes 4 wood, 3 coal and 1 copper. You can also get the old radio working with 3 copper and 4 fibre.</p></div>
+  </div>
+</div></section>
+
 <section id="home">
   <div class="pic" id="pics"></div>
   <div class="band"><div class="in">
@@ -190,8 +200,8 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
 
 <section id="play" class="band night"><div class="in">
   <div class="w"><h2>Play it in your browser</h2><p class="lead">There is nothing to install. It works with touch on an iPad or phone, or with a keyboard and mouse, and it saves your island on the device you play on.</p></div>
-  <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd></dl></div>
-  <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
+  <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd><dt>Compass</dt><dd>Open the map</dd></dl></div>
+  <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>M</dt><dd>Open the map</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
   <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a></div></div>
 </div></section>
 </main>
