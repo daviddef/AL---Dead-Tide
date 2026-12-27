@@ -1780,7 +1780,7 @@ const input = {
   clear() { for (const k in keys) keys[k] = false; mouseAct = btnAct = wantJump = holdJump = false; stick.id = null; looks.clear(); $('stick').hidden = true; }
 };
 const turnBy = (dx, dy, k) => { view.yaw -= dx * k; view.pitch = clamp(view.pitch - dy * k, -1.15, .55); };
-function lock() { if (touching || !canLock || mode !== 'play') return; try { const p = canvas.requestPointerLock(); p?.catch?.(e => { if (e.name !== 'AbortError' && e.name !== 'InvalidStateError') canLock = false; }); } catch (e) { canLock = false; } }
+function lock() { if (touching || !canLock || mode !== 'play' || navigator.userActivation?.isActive === false) return; try { const p = canvas.requestPointerLock(); p?.catch?.(e => { if (e.name !== 'AbortError' && e.name !== 'InvalidStateError') canLock = false; }); } catch (e) { canLock = false; } }
 document.addEventListener('pointerlockerror', () => canLock = false);
 let hadLock = false; document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === canvas; if (!on && hadLock && mode === 'play') pause(); hadLock = on; });
 document.addEventListener('mousemove', e => { if (hadLock && mode === 'play') turnBy(clamp(e.movementX, -200, 200), clamp(e.movementY, -200, 200), .0023); });
@@ -1813,6 +1813,7 @@ addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', (
 for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 
 /* ---------- saving ---------- */
+const linked = new URLSearchParams(location.search), onIsland = () => { if (linked.size) history.replaceState(null, '', '?continue'); };   // the website's buttons open ?new or ?continue; a reload then carries on
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 function pack() { return { ...S, x: P.x, z: P.z, yaw: view.yaw, gone: res.filter(o => o.gone).map(o => [o.id, o.gone]), builds: built.map(({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl }) => ({ k, x, z, ry, fuel, hp, items, n, open, frame, theirs, stage, put, lvl })), drops: drops.map(({ k, n, x, z, auto }) => ({ k, n, x, z, auto })), spawnLeft, folk: folk.map(saveFolk) }; }
 function save(k = 'deadtide-save') { if (['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode)) store(k, pack()); }
@@ -1840,8 +1841,8 @@ function load(d) {
   P.car = null; if (!d.gone) { P.x = spawn.x; P.z = spawn.z; view.yaw = Math.atan2(spawn.x, spawn.z); } else { P.x = d.x; P.z = d.z; view.yaw = d.yaw || 0; } view.pitch = -.2; P.y = heightAt(P.x, P.z); P.face = view.yaw; P.vx = P.vz = P.vy = 0; P.ground = true; P.hurt = 0; P.swim = P.wasSwim = false; P.air = 100; P.top = -99; spawnLeft = d.spawnLeft || 0; spawnIn = 2; wasNight = isNight();
   loadFolk(S.folk); dress(); held.now = weapon(); showBoat(); for (let i = 0; i < HERD; i++) { addBoar(0, i < 3); addBoar(1, i < 4); } addSeaLife(); hudDirty = true;
 }
-function startNew() { load(fresh(Math.floor(rand(1, 1e9)))); show('play'); save('deadtide-dawn'); save(); lock(); say(who ? `${who}, you made it to shore.` : 'You made it to shore.'); say('The sun is up. Gather what you can.'); }
-const resume = d => { load(d); show('play'); audioOn(); lock(); };
+function startNew() { load(fresh(Math.floor(rand(1, 1e9)))); show('play'); save('deadtide-dawn'); save(); onIsland(); lock(); say(who ? `${who}, you made it to shore.` : 'You made it to shore.'); say('The sun is up. Gather what you can.'); }
+const resume = d => { load(d); show('play'); onIsland(); audioOn(); lock(); };
 tap('new', () => { audioOn(); openLook('new'); }); tap('cont', () => { const d = hotSave || read('deadtide-save'); if (d) resume(d); }); tap('retry', () => { const d = read('deadtide-dawn'); d ? resume(d) : startNew(); }); for (const i of ['again', 'again2']) tap(i, startNew);
 tap('restart', () => openLook('new')); tap('relook', () => openLook('play')); tap('stay', () => { S.won = true; S.lit = false; S.t = .27; P.x = spawn.x; P.z = spawn.z; P.ground = true; boatG.position.set(boat.x, Math.max(.1, heightAt(boat.x, boat.z)) - .05, boat.z); boatG.rotation.set(0, boat.ry, 0); boatG.parts[0].visible = true; show('play'); lock(); save(); }); tap('mute', () => { muted = !muted; if (out) out.gain.value = muted ? 0 : .55; $('mute').textContent = 'Sound: ' + (muted ? 'off' : 'on'); });
 
@@ -1913,6 +1914,10 @@ function openTitle() {
   load(fresh(20261)); clearMobs(); S.t = .81; hero.g.visible = false; const a = spawn.a; for (const [o, d, t] of [[-3.4, 1.5, 'zombie'], [2.6, 4, 'zombie'], [.2, 8, 'zombie'], [-6, 6, 'zombie'], [5.4, 9, 'brute'], [-2.2, -2.2, 'crawler']]) { const x = spawn.x - Math.cos(a) * d - Math.sin(a) * o, z = spawn.z - Math.sin(a) * d + Math.cos(a) * o, m = addMonster(t, x, z, true); m.face = Math.atan2(-Math.cos(a), -Math.sin(a)) + rand(-.3, .3); }
   $('cont').hidden = !(hotSave || read('deadtide-save')); if (!$('cont').hidden) $('new').classList.add('alt'); show('title');
 }
+function openLinked() {                         // skip the title screen when the website has already asked
+  const d = linked.has('continue') && read('deadtide-save'); if (d) { try { return resume(d); } catch (e) { console.warn('Could not open the saved island', e); return openTitle(); } }
+  openTitle(); if (linked.has('new') || linked.has('continue')) openLook('new');
+}
 function frame(dt) {
   perf += dt; if (mode === 'play') tick(dt); hero.g.visible = mode !== 'title';
   if (mode === 'play') { poseHero(dt); drawHud(); drawAct(); }
@@ -1961,7 +1966,7 @@ function loop(now) {
 }
 function boot(d) {
   const l = read('deadtide-look'); if (l?.look) { for (const k in LOOKS) if (Number.isInteger(l.look[k])) look[k] = clamp(l.look[k], 0, (LOOKS[k].opts || LOOKS[k].sw).length - 1); who = String(l.who || '').slice(0, 16); }
-  if (d?.save) { hotSave = d.save; } resize(); openTitle(); $('load').remove(); window.deadtide = { wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
+  if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); window.deadtide = { wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
   if (!window.__still) requestAnimationFrame(t => { last = t; loop(t); });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode) ? { save: pack() } : {});
