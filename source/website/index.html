@@ -49,11 +49,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #times button{font-weight:600;opacity:.75;min-width:44px}
 #times button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 
-#day,#explore,#legend,#crew{background:var(--sand)}
+#day,#explore,#legend,#crew,#isles{background:var(--sand)}
 .trio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px 24px;margin-top:36px}
 .trio>div:first-child{grid-column:1/-1}.trio>div{grid-column:span 6}
 .trio img{aspect-ratio:16/9}.trio>div:first-child img{aspect-ratio:21/9;object-position:50% 80%}
-.trio.duo>div:first-child{grid-column:span 6}.trio.duo>div:first-child img{aspect-ratio:16/9;object-position:50% 50%}.trio h3{margin:14px 0 4px}.trio p{max-width:62ch}
+.trio.duo>div:first-child{grid-column:span 6}.trio.duo>div:first-child img{aspect-ratio:16/9;object-position:50% 50%}.trio.tri>div,.trio.tri>div:first-child{grid-column:span 4}.trio.tri>div:first-child img{aspect-ratio:16/9;object-position:50% 50%}.trio h3{margin:14px 0 4px}.trio+p,.trio+p+p{margin-top:32px;font-size:20px;max-width:60ch}.trio+p+p{margin-top:14px}.trio p{max-width:62ch}
 
 #home{background:var(--sand)}
 #home .pic{position:relative;aspect-ratio:16/8;max-height:86svh;width:100%;overflow:hidden}
@@ -105,7 +105,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
  #boat ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px){
- .trio>div,.trio.duo>div:first-child,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
+ .trio>div,.trio.duo>div:first-child,.trio.tri>div,.trio.tri>div:first-child,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
  .trio>div:first-child img{aspect-ratio:4/3}
  #mobs img{aspect-ratio:4/3}.king{grid-template-columns:minmax(0,1fr)}
  #play .in{grid-template-columns:minmax(0,1fr)}
@@ -126,7 +126,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <div class="name">
     <h1>Dead Tide</h1>
     <p>Survive a desert island where the dead walk at night and the sea is never safe.</p>
-    <div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a></div>
+    <div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div>
   </div>
 </header>
 <div class="bar"><div class="in">
@@ -216,11 +216,23 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   </div></div>
 </section>
 
+<section id="isles" class="band"><div class="in">
+  <h2>Then sail beyond the horizon</h2>
+  <p class="lead">There are four islands, and you can start on any of them. Marsh Key is the one with the palms and the Drowned King. The other three have their own monsters, and their own giant when the sea turns red.</p>
+  <div class="trio tri">
+    <div><img src="img/frost.jpg" alt="Snow-covered pines on a frozen shore under green northern lights" loading="lazy"><h3>Frost Key</h3><p>Watch your warmth as well as your water. A fur coat takes 3 hide and 3 wool. The Rime Queen comes with the Red Tide.</p></div>
+    <div><img src="img/ash.jpg" alt="An island of scorched trees below a smoking volcano with rivers of lava" loading="lazy"><h3>Ash Key</h3><p>A volcano stands over a scorched forest, and lava runs down its sides. The Colossus is waiting here.</p></div>
+    <div><img src="img/salt.jpg" alt="Ruined tower blocks and cracked roads overgrown with palms, surrounded by sea" loading="lazy"><h3>Salt Key</h3><p>Search the streets of a drowned city, and keep an eye on the water. The Storm Serpent hunts here.</p></div>
+  </div>
+  <p>When you escape one island, you can sail on to the next with your skills, one treasure, one companion and your best friend. Choose Story, Survivor or Nightmare to set how hard it is.</p>
+  <p>Only have a few minutes? The island of the day is the same for everyone, with one Red Tide night to score all you can.</p>
+</div></section>
+
 <section id="play" class="band night"><div class="in">
   <div class="w"><h2>Play it in your browser</h2><p class="lead">There is nothing to install. It works with touch on an iPad or phone, or with a keyboard and mouse, and it saves your island on the device you play on.</p></div>
   <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd><dt>Compass</dt><dd>Open the map</dd><dt>Star</dt><dd>Skills, weapons, trophies and pets</dd></dl></div>
   <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>M</dt><dd>Open the map</dd><dt>K</dt><dd>Skills, weapons, trophies and pets</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
-  <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a></div></div>
+  <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="https://claude.ai/artifact/PYbH76ZPYYQxA681jg24ty" target="_blank" rel="noopener">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div></div>
 </div></section>
 </main>
 <footer><div class="in"><span>Dead Tide</span><span>All pictures come from the game. The sea monsters are lit up so you can see them.</span></div></footer>
@@ -232,7 +244,7 @@ const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
 const play=all('[data-play]');
 const start=()=>{if(new URL(play[0].href).origin!==location.origin)return;
  let saved=null;try{saved=JSON.parse(localStorage.getItem('deadtide-save'))}catch(e){}
- all('[data-continue]').forEach(a=>a.hidden=!saved);
+ all('[data-continue]').forEach(a=>a.hidden=!saved);all('[data-daily]').forEach(a=>a.hidden=false);
  play.forEach(a=>{a.textContent='New game';a.classList.toggle('alt',!!saved)})};
 start();addEventListener('pageshow',start);
 // time of day
