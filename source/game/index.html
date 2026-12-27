@@ -124,6 +124,13 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 .bar{display:block;height:7px;border-radius:4px;background:rgba(0,0,0,.35);margin:7px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mango)}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button{padding:12px;border-radius:9px;background:var(--mango);color:#1c2624;text-align:left;align-content:start;display:grid;gap:3px;touch-action:pan-y}.two button small{color:#33301f;margin:0;font-size:15px;line-height:1.25}.two button svg{font-size:30px;color:#1c2624!important}.two.three{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .sk label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:16px;color:var(--dim)}.sk input{width:100%;height:42px;padding:0 10px;border-radius:7px;border:2px solid rgba(246,239,223,.3);background:rgba(0,0,0,.2);color:var(--ink);font:inherit;font-weight:700;font-size:18px;user-select:text;-webkit-user-select:text}.fit{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.fit button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;border-radius:8px;background:rgba(246,239,223,.12);font-size:16px;font-weight:600;touch-action:pan-y}.fit button[aria-pressed=true]{background:var(--ink);color:#1c2624}
 @media(prefers-reduced-motion:reduce){#powers .ring{animation:none;background:var(--mango);color:#1d2b28}.stat.low,#toast p{animation:none}#pop p{animation:fade .9s forwards}@keyframes fade{70%{opacity:1}100%{opacity:0}}}
+
+.isles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.isc{display:grid;gap:1px;text-align:left;border-radius:10px;overflow:hidden;background:rgba(246,239,223,.1);padding:0 0 9px;touch-action:pan-y}.isc img{width:100%;height:auto;aspect-ratio:16/9;display:block;margin-bottom:6px}.isc strong{font-size:19px;padding:0 11px;line-height:1.15}.isc small{font-size:15px;color:var(--dim);padding:0 11px}.isc[aria-pressed=true]{background:var(--ink);color:#12302f;box-shadow:0 0 0 3px var(--mango)}.isc[aria-pressed=true] small{color:#3d5553}
+#where p.hint,#modes p.hint,#chart p.hint{margin:7px 0 0;font-size:16px;color:var(--dim)}#where{margin-bottom:4px}#where .isles{grid-template-columns:1fr 1fr}#modes{margin:0 0 18px}#modes h3,#chart h3{margin:18px 0 8px;font-size:19px;color:var(--mango)}
+#chart>div{width:min(680px,100%)}#chart .two{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}#chart .two button{background:rgba(246,239,223,.1);color:var(--ink)}#chart .two button svg{color:var(--mango)!important}#chart .two button small{color:var(--dim)}#chart .two button[aria-pressed=true]{background:var(--mango);color:#1c2624}#chart .two button[aria-pressed=true] svg{color:#1c2624!important}#chart .two button[aria-pressed=true] small{color:#33301f}.friend{display:flex;gap:12px;align-items:center;padding:12px;border-radius:9px;background:rgba(246,239,223,.1)}.friend svg{font-size:30px;color:var(--mango);flex:none}#chart .row{position:sticky;bottom:-16px;margin:20px calc(-1*clamp(18px,4vw,30px)) calc(-1*clamp(18px,4vw,30px));padding:12px clamp(18px,4vw,30px) 18px;background:var(--pine);border-radius:0 0 14px 14px}
+#photoS{pointer-events:none;align-items:flex-end;justify-content:center;overflow:hidden}#phBar{pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;max-width:760px;padding:10px 12px;margin:0 8px calc(10px + env(safe-area-inset-bottom));border-radius:14px;background:rgba(14,38,38,.72)}#phBar button{min-height:48px;padding:6px 16px;border-radius:9px;background:rgba(246,239,223,.16);font-weight:700;font-size:17px}#phBar #phG{background:var(--mango);color:#1c2624}#phBar label{display:flex;gap:10px;align-items:center;font-weight:700;font-size:16px}#phT{width:min(190px,36vw);height:44px;accent-color:var(--mango)}
+#cardS>div{width:min(860px,100%)}#cdI{display:block;margin:12px auto 0;max-width:100%;max-height:min(66vh,640px);border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}#cardS p{font-size:16px;color:var(--dim)}
+#dailyS p{margin:8px 0}#dailyS .big{font-weight:700;font-size:clamp(64px,16vw,104px);line-height:1;color:var(--mango)}#dailyS dl{grid-template-columns:minmax(0,1fr) auto}#dailyS dt{font-weight:400}#dailyS dd{font-weight:700;color:var(--ink)}#scL{margin:8px 0 0;font-size:22px;font-weight:700;color:var(--mango)}
 </style>
 </head>
 <body>
@@ -137,7 +144,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
   <div id="right">
     <div id="clock"><span id="when"></span><button id="bFolk" aria-label="Find people"></button><button id="pause" aria-label="Pause"></button></div>
     <p id="goal"><span id="g1"></span><em id="g2" style="font-style:normal"></em><em id="g3"></em></p>
-    <p id="trkL" hidden></p>
+    <p id="trkL" hidden></p><p id="scL" hidden></p>
   </div>
   <div id="boss" hidden><b id="boN"></b><i id="boB"><u></u></i><span id="boT"></span></div>
   <div id="aim"><span id="aimT"></span><i id="aimB"><u></u></i></div>
@@ -158,13 +165,13 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 <section id="title" class="screen" hidden><div>
   <h1>Dead Tide</h1>
   <p>You are washed up on a desert island. The days are yours to gather, craft and build. The nights belong to the drowned. Build a boat, stay alive, and sail home.</p>
-  <div class="row"><button class="go" id="cont" hidden>Continue</button><button class="go" id="new">New game</button></div>
+  <div class="row"><button class="go" id="cont" hidden>Continue</button><button class="go" id="new">New game</button><button class="go alt" id="daily1">Island of the day</button></div>
 </div></section>
 
 <section id="look" class="screen" hidden><div>
   <h2>Your castaway</h2>
   <label for="who">Name</label><input id="who" maxlength="16" autocomplete="off" spellcheck="false">
-  <div id="opts"></div>
+  <div id="where"></div><div id="opts"></div>
   <div class="row"><button class="go" id="begin">Wash ashore</button><button class="go alt" id="dice">Surprise me</button></div>
 </div></section>
 
@@ -221,18 +228,32 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 
 <section id="paused" class="screen dlg" hidden><div>
   <h2>Paused</h2>
+  <div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="photo">Photo mode</button></div><div id="modes"></div>
   <dl id="help"></dl><p id="spd"></p>
-  <div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="relook">Change look</button><button class="go alt" id="mute">Sound: on</button><button class="go alt" id="music">Music: on</button><button class="go alt" id="restart">New game</button></div>
+  <div class="row"><button class="go alt" id="relook">Change look</button><button class="go alt" id="mute">Sound: on</button><button class="go alt" id="music">Music: on</button><button class="go alt" id="restart">New game</button><button class="go alt" id="daily2">Island of the day</button><button class="go alt" id="quitD" hidden>Leave the island of the day</button></div>
 </div></section>
 
+<section id="chart" class="screen dlg" hidden><div>
+  <h2>Sail on</h2><div id="chB"></div>
+  <div class="row"><button class="go" id="chGo">Set sail</button><button class="go alt" id="chX">Back</button></div>
+</div></section>
+<section id="photoS" class="screen" hidden><div id="phBar"><button id="phG">Take photo</button><button id="phP" aria-label="Change pose">As you were</button><button id="phF" aria-label="Change filter">Natural</button><label>Time <input id="phT" type="range" min="0" max="1" step="0.004"></label><button id="phX">Done</button></div></section>
+<section id="cardS" class="screen dlg" hidden><div>
+  <h2 id="cdT">Your photo</h2><img id="cdI" alt=""><p>You can also press and hold the picture to save it.</p>
+  <div class="row"><button class="go" id="cdS">Save or share</button><button class="go alt" id="cdM">Make a postcard</button><button class="go alt" id="cdX">Back</button></div>
+</div></section>
+<section id="dailyS" class="screen dlg" hidden><div>
+  <h2 id="dyT"></h2><div id="dyB"></div>
+  <div class="row"><button class="go" id="dyA">Try again</button><button class="go alt" id="dyS">Send my score</button><button class="go alt" id="dyX">Leave</button></div>
+</div></section>
 <section id="dead" class="screen dlg" hidden><div>
   <h2>You joined the drowned</h2><p id="why"></p>
   <div class="row"><button class="go" id="retry">Return to last dawn</button><button class="go alt" id="again">New game</button></div>
 </div></section>
 
 <section id="won" class="screen dlg" hidden><div>
-  <h2>You got away</h2><p id="tally"></p>
-  <div class="row"><button class="go" id="again2">New island</button><button class="go alt" id="stay">Stay a while</button></div>
+  <h2 id="wonT">You got away</h2><p id="tally"></p>
+  <div class="row"><button class="go" id="sailOn">Sail on</button><button class="go alt" id="card1">Make a postcard</button><button class="go alt" id="stay">Stay a while</button><button class="go alt" id="again2">Start again</button></div>
 </div></section>
 
 <div id="load"><h2>Dead Tide</h2><p id="loadT">Loading the island…</p></div>
