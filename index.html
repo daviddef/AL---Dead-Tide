@@ -124,7 +124,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <nav aria-label="Main"><a href="#day">Days</a><a href="#home">House</a><a href="#nights">Monsters</a><a href="#boat">Escape</a><a href="#play">Controls</a></nav>
   <div class="name">
     <h1>Dead Tide</h1>
-    <p>Survive a desert island where the monsters only come out at night.</p>
+    <p>Survive a desert island where the dead walk at night and the sea is never safe.</p>
     <div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a></div>
   </div>
 </header>
@@ -233,7 +233,7 @@ const setLv=n=>{all('#pics img').forEach((e,i)=>{e.classList.toggle('on',i===n);
 all('#lv button').forEach((b,i)=>b.addEventListener('click',()=>setLv(i)));setLv(5);
 // monsters: health, speed and damage as set in the game
 const MOBS=[['zombie','Zombie',78,2.1,14,'Slow, and rarely alone.'],['crawler','Reef crawler',46,5.4,11,'Climbs your walls and drops in through the roof.'],['brute','Mire brute',240,2.8,34,'Smashes houses to pieces. Drops the old gears your car needs.'],
-['shark','Night shark',95,5,20,'Waits for anyone who swims after dark.'],['serpent','Sea serpent',210,4.4,30,'Hunts the deep water from the second night on.']];
+['shark','Shark',95,5,20,'Circles anyone who swims, day or night.'],['serpent','Sea serpent',210,4.4,30,'Hunts swimmers from the second day on, day or night.']];
 const max=k=>Math.max(...MOBS.map(m=>m[k]));
 $('mobs').innerHTML=MOBS.map(m=>`<div><img src="img/${m[0]}.jpg" alt="${m[1]}" loading="lazy"><h3>${m[1]}</h3><p>${m[5]}</p><dl>${[['Health',2],['Speed',3],['Damage',4]].map(([n,k])=>`<dt>${n}</dt><dd role="img" aria-label="${m[k]} of ${max(k)}"><i style="width:${m[k]/max(k)*100}%"></i></dd>`).join('')}</dl></div>`).join('');
 }
