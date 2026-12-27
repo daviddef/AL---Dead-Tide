@@ -298,11 +298,16 @@ const chain = (pts, r0, r1, col, kind = FLESH, n = 8) => pts.slice(1).flatMap((p
 function skinOver(prims, cell, melt, rough = 0) {
   const c = new THREE.Color(), list = prims.map(p => { const cap = Array.isArray(p[1]) && typeof p[2] === 'number', col = cap ? p[4] : p[2]; return { cap, a: p[0], b: p[1], r0: p[2], r1: p[3], cut: col === null, col: col ? c.set(col).toArray() : null }; }), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const p of list) if (!p.cut) for (let i = 0; i < 3; i++) { const e = p.cap ? Math.max(p.r0, p.r1) : p.b[i]; lo[i] = Math.min(lo[i], p.a[i] - e, p.cap ? p.b[i] - e : 1e9); hi[i] = Math.max(hi[i], p.a[i] + e, p.cap ? p.b[i] + e : -1e9); }
-  const one = (p, x, y, z) => { const u = x - p.a[0], v = y - p.a[1], w = z - p.a[2]; if (p.cap) { const X = p.b[0] - p.a[0], Y = p.b[1] - p.a[1], Z = p.b[2] - p.a[2], t = clamp((u * X + v * Y + w * Z) / (X * X + Y * Y + Z * Z), 0, 1); return Math.hypot(u - X * t, v - Y * t, w - Z * t) - lerp(p.r0, p.r1, t); } const [A, B, C] = p.b, k0 = Math.hypot(u / A, v / B, w / C), k1 = Math.hypot(u / (A * A), v / (B * B), w / (C * C)); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(A, B, C); };
+  const one = (p, x, y, z) => { const u = x - p.a[0], v = y - p.a[1], w = z - p.a[2]; if (p.cap) { const X = p.b[0] - p.a[0], Y = p.b[1] - p.a[1], Z = p.b[2] - p.a[2], t = clamp((u * X + v * Y + w * Z) / (X * X + Y * Y + Z * Z), 0, 1); const e = u - X * t, f = v - Y * t, g = w - Z * t; return Math.sqrt(e * e + f * f + g * g) - lerp(p.r0, p.r1, t); } const A = p.b[0], B = p.b[1], C = p.b[2], a = u / A, b = v / B, c = w / C, k0 = Math.sqrt(a * a + b * b + c * c), k1 = Math.sqrt(a * a / (A * A) + b * b / (B * B) + c * c / (C * C)); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(A, B, C); };
   const F = (x, y, z) => { let d = 1e9; for (const p of list) if (!p.cut) { const e = one(p, x, y, z), h = Math.max(melt - Math.abs(d - e), 0) / melt; d = Math.min(d, e) - h * h * melt * .25; } if (rough) d += (Math.sin(x * 23 + y * 9) * Math.sin(y * 19 + z * 14) + Math.sin(z * 31 + x * 17 + y * 5) * .5) * rough; for (const p of list) if (p.cut) { const e = -one(p, x, y, z), m = melt * .4, h = Math.max(m - Math.abs(d - e), 0) / m; d = Math.max(d, e) + h * h * m * .25; } return d; };
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 5), O = lo.map(l => l - cell * 2), [nx, ny, nz] = n, at = (i, j, k) => (k * ny + j) * nx + i, D = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), P = [], out = [], nor = [], cols = [];
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[at(i, j, k)] = F(O[0] + i * cell, O[1] + j * cell, O[2] + k * cell);
+  const BL = 4, clear = cell * 5.2 + rough * 3;                  // blocks well away from the surface only need to know which side they are on
+  for (let k0 = 0; k0 < nz; k0 += BL) for (let j0 = 0; j0 < ny; j0 += BL) for (let i0 = 0; i0 < nx; i0 += BL) {
+    const mid = F(O[0] + (i0 + 1.5) * cell, O[1] + (j0 + 1.5) * cell, O[2] + (k0 + 1.5) * cell), skip = Math.abs(mid) > clear, k1 = Math.min(nz, k0 + BL), j1 = Math.min(ny, j0 + BL), i1 = Math.min(nx, i0 + BL);
+    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) D[at(i, j, k)] = skip ? mid : F(O[0] + i * cell, O[1] + j * cell, O[2] + k * cell);
+  }
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {   // one vertex in every cell that the surface crosses
+    const o = at(i, j, k), s0 = D[o] < 0; if (s0 === D[o + 1] < 0 && s0 === D[o + nx] < 0 && s0 === D[o + nx + 1] < 0) { const u = o + nx * ny; if (s0 === D[u] < 0 && s0 === D[u + 1] < 0 && s0 === D[u + nx] < 0 && s0 === D[u + nx + 1] < 0) continue; }
     let x = 0, y = 0, z = 0, m = 0; for (let q = 0; q < 12; q++) { const ax = q >> 2, u = q & 1, v = q >> 1 & 1, a = [0, 0, 0]; a[(ax + 1) % 3] = u; a[(ax + 2) % 3] = v; const b = [...a]; b[ax] = 1; const da = D[at(i + a[0], j + a[1], k + a[2])], db = D[at(i + b[0], j + b[1], k + b[2])]; if (da < 0 === db < 0) continue; const t = da / (da - db); a[ax] = t; x += a[0]; y += a[1]; z += a[2]; m++; }
     if (m) { id[at(i, j, k)] = P.length; P.push([O[0] + (i + x / m) * cell, O[1] + (j + y / m) * cell, O[2] + (k + z / m) * cell]); }
   }
@@ -1225,8 +1230,8 @@ function poseMonster(m, b = 0) {
 /* ---------- survivors ---------- */
 // People who wash ashore. Each has a job, a mood that events push up and down, and things to say about it.
 const FOLK_MAX = 5, NAMED = ['Mia', 'Tom', 'Ava', 'Kai', 'Ruby', 'Sam', 'Isla', 'Leo', 'Nina', 'Jack', 'Zoe', 'Max', 'Bea', 'Finn'], TRAIT = ['brave', 'gentle', 'grumpy', 'funny'];
-const TRUST = { home: 40, wood: 40, stone: 40, food: 40, guard: 60, follow: 60 };   // how much trust each job takes
-const JOBS = { home: 'Build our camp', wood: 'Gather wood', stone: 'Gather stone', food: 'Find food', guard: 'Guard the camp', follow: 'Come with me' };
+const TRUST = { home: 40, wood: 40, stone: 40, food: 40, guard: 60 };   // how much trust each job takes
+const JOBS = { home: 'Build our camp', wood: 'Gather wood', stone: 'Gather stone', food: 'Find food', guard: 'Guard the camp' };
 const WANT = { wood: ['palm', 'palmB', 'tree', 'tall', 'drift'], stone: ['rock', 'basalt'], food: ['bush', 'palm', 'palmB'], home: ['drift', 'palm', 'palmB', 'tree', 'tall'] };
 const STORY = ['I was the cook on a fishing boat. The sea just opened up under us.', 'I was sailing to see my sister. I wonder if she is still waiting.', 'I fix engines. Not much use here, but I can swing a hammer.', 'I held on to a door for two days. I never want to see a door again.', 'I teach at a school. My class would never believe this place.', 'I was asleep when the ship went down. I woke up on the sand.', 'I used to climb trees for a living. Funny how things turn out.'];
 const SAY = {
@@ -1248,8 +1253,8 @@ function addFolk(d) {
   if (f.wpn) arm2(f); scene.add(f.rig.g); folk.push(f); return f;
 }
 const arm2 = f => { const p = f.rig.foreR; p.remove(f.tool.spear); const m = f.tool.spear = mesh(toolGeo[f.wpn]); m.position.set(0, HELD, -.02); m.rotation.x = -1.45; m.visible = false; p.add(m); };
-const saveFolk = ({ name, look, trait, story, met, job, mood, hp, food, water, wpn, trust, bag, x, z, chat, down, hutAt }) => ({ name, look, trait, story, met, job, mood, hp, food, water, wpn, trust, bag, x, z, chat, down, hutAt });
-function loadFolk(l) { for (const d of l || []) { const f = addFolk({ ...d, trust: d.trust ?? (d.met ? 70 : 8), bag: { ...d.bag } }); f.hut = f.hutAt && built.find(b => b.k === 'hut' && far(b, f.hutAt) < .5); } S.folk = []; ringBuilt = 0; tagEls(); }
+const saveFolk = ({ name, look, trait, story, met, job, mood, hp, food, water, wpn, trust, bag, x, z, chat, down, hutAt, fol }) => ({ name, look, trait, story, met, job, mood, hp, food, water, wpn, trust, bag, x, z, chat, down, hutAt, fol });
+function loadFolk(l) { for (const d of l || []) { const f = addFolk({ ...d, ...(d.job === 'follow' && { job: 'home', fol: 1 }), trust: d.trust ?? (d.met ? 70 : 8), bag: { ...d.bag } }); f.hut = f.hutAt && built.find(b => b.k === 'hut' && far(b, f.hutAt) < .5); } S.folk = []; ringBuilt = 0; tagEls(); }
 function arrive() {                            // a new face on the sand, not too far from where you landed
   const used = folk.map(f => f.name), n = pick(NAMED.filter(x => !used.includes(x)));
   for (let i = 0; i < 60; i++) { const a = spawn.a + rand(-.35, .35); let d = 214; while (d > 60 && heightAt(Math.cos(a) * d, Math.sin(a) * d) < .55) d--; const x = Math.cos(a) * d, z = Math.sin(a) * d; let ok = slopeAt(x, z) < .6 && Math.hypot(x - P.x, z - P.z) > 7; near(x, z, 4, c => { if (c.rad && Math.hypot(c.x - x, c.z - z) < c.rad + .8) ok = false; }); if (!ok) continue;
@@ -1279,8 +1284,8 @@ function nextRing(f) {
 const trustName = f => f.trust < 20 ? 'Does not trust you' : f.trust < 40 ? 'Warming to you' : f.trust < 60 ? 'Trusts you a little' : f.trust < 80 ? 'Trusts you' : 'Loyal friend';
 function trustUp(f, n) {                        // help, talk and protection win people over; being left hungry or hurt loses them
   const was = f.trust; f.trust = clamp(f.trust + n, 0, 100); if (!f.met) return;
-  if (was < 40 && f.trust >= 40) { f.job = 'home'; f.goalR = f.seg = null; speak(f, 'trusted'); say(`${f.name} trusts you now and will help`); sfx.good(); } else if (was < 60 && f.trust >= 60) say(`${f.name} would now guard the camp or go with you`); else if (was < 80 && f.trust >= 80) say(`${f.name} is a loyal friend. They work faster and fight harder`);
-  else if (f.job !== 'wary' && f.trust < 25) { f.job = 'wary'; f.at = null; f.goalR = f.seg = null; say(`${f.name} has lost trust in you and stopped helping`); } else if ((f.job === 'guard' || f.job === 'follow') && f.trust < 45) { f.job = 'home'; say(`${f.name} no longer wants to risk their life for you`); }
+  if (was < 40 && f.trust >= 40) { f.job = 'home'; f.goalR = f.seg = null; speak(f, 'trusted'); say(`${f.name} trusts you now and will help`); sfx.good(); } else if (was < 60 && f.trust >= 60) say(`${f.name} would now guard the camp`); else if (was < 80 && f.trust >= 80) say(`${f.name} is a loyal friend. They work faster and fight harder`);
+  else if (f.job !== 'wary' && f.trust < 25) { f.job = 'wary'; f.fol = 0; f.at = null; f.goalR = f.seg = null; say(`${f.name} has lost trust in you and stopped helping`); } else if (f.job === 'guard' && f.trust < 45) { f.job = 'home'; say(`${f.name} no longer wants to risk their life for you`); }
 }
 const feel = (f, n) => { f.mood = clamp(f.mood + n, 0, 100); };
 function moodOf(f) {
@@ -1307,7 +1312,9 @@ function needs2(f, dt) {                        // hunger and thirst run down; a
   if (f.food <= 0 || f.water <= 0) { f.hp -= dt * .35; if (f.hp <= 0) { f.hp = 0; f.down = 1; f.seg = null; feel(f, -18); say(`${f.name} has collapsed. Bring food and water.`); } } else if (f.food > 25 && f.water > 25) f.hp = Math.min(100, f.hp + dt * .25);
   const k = f.water < 22 ? 'thirsty' : f.food < 22 ? 'hungry' : ''; if (k && f.told !== k) { say(`${f.name} is ${k}`); feel(f, -6); } f.told = k;
 }
-function setJob(f, j) { f.job = j; f.seg = f.goalR = null; f.work = 0; speak(f, f.mood < 14 ? 'sad' : f.trait); }
+// Following is separate from the job, so anyone will do it, and stopping puts them back to what they were doing.
+function lead(f, on) { f.fol = on ? 1 : 0; f.at = f.spot = f.inn = null; f.seg = f.goalR = null; f.work = 0; f.words = on ? f.job === 'wary' ? 'All right. But I am keeping my distance.' : 'Lead the way.' : f.job === 'wary' ? 'I will wait here, then.' : 'Back to it, then.'; f.wordsT = 4; play('talk', f, 1.5, voiceOf(f)); }
+function setJob(f, j) { if (j === 'follow') return lead(f, 1); f.fol = 0; f.job = j; f.seg = f.goalR = null; f.work = 0; speak(f, f.mood < 14 ? 'sad' : f.trait); }
 function fell(o, x, z) {                       // take a tree, rock or bush for a survivor, with the same fall as yours
   const T = TYPES[o.type]; o.hp = T.hp; o.gone = S.day + T.back;
   if (T.tool === 'axe' && !rocky(o.type)) { const g = new THREE.Group(), p = new THREE.Group(), l = Math.hypot(o.x - x, o.z - z) || 1; for (const n of T.meshes) g.add(mesh(geo[n], matFor(n))); g.scale.setScalar(o.s); g.rotation.y = o.r; p.position.set(o.x, o.y, o.z); p.add(g); scene.add(p); falling.push({ p, a: 0, v: .3, ax: V((o.z - z) / l, 0, -(o.x - x) / l), o }); } else puff(o.x, o.y + .5, o.z, '#8f8a86', 10, { w: .5 }); place(o); return T.give;
@@ -1348,13 +1355,13 @@ function wander(f, dt) { const c = S.site || campAt(); if (!f.spot || (f.spotT -
 function stepFolk(f, dt) {
   f.fear = Math.max(0, (f.fear || 0) - dt); f.glad = Math.max(0, (f.glad || 0) - dt); f.wordsT = (f.wordsT || 0) - dt; f.swing = Math.max(0, f.swing - dt * 2.4); f.kx *= Math.exp(-dt * 6); f.kz *= Math.exp(-dt * 6); f.held = ''; f.v = 0;
   if (!f.met || f.down) { f.ride = 0; return; }
-  if (P.car && f.job === 'follow' && (f.ride || far(f, P) < 8 && !folk.some(o => o.ride))) { if (!f.ride) speak(f, 'car'); f.ride = 1; f.x = P.x; f.z = P.z; needs2(f, dt); return; } if (f.ride) { f.ride = 0; f.x += Math.cos(P.face) * 1.5; f.z -= Math.sin(P.face) * 1.5; }
+  if (P.car && f.fol && (f.ride || far(f, P) < 8 && !folk.some(o => o.ride))) { if (!f.ride) speak(f, 'car'); f.ride = 1; f.x = P.x; f.z = P.z; needs2(f, dt); return; } if (f.ride) { f.ride = 0; f.x += Math.cos(P.face) * 1.5; f.z -= Math.sin(P.face) * 1.5; }
   needs2(f, dt); if (f.down) return; const n = isNight(), seen = P.x < 500 && far(f, P) < 13;
   if ((f.talkT -= dt) < 0) { f.talkT = rand(14, 30); if (seen && !f.inn) chatter(f); }
-  let foe = null, fd = f.job === 'guard' ? 13 : f.job === 'follow' ? 8 : 3.2; for (const m of monsters) if (!m.sea && m.rise >= 1) { const d = far(m, f); if (d < 13 && !f.inn) { if (!(f.fear > 0)) { feel(f, f.trait === 'brave' ? -1 : -4); if (seen && Math.random() < .7) speak(f, 'scared'); } f.fear = 4; } if (d < fd && !walled(f.x, f.y + 1.1, f.z, m.x, m.y + .8, m.z)) { fd = d; foe = m; } }
+  let foe = null, fd = f.job === 'guard' ? 13 : f.fol ? 8 : 3.2; for (const m of monsters) if (!m.sea && m.rise >= 1) { const d = far(m, f); if (d < 13 && !f.inn) { if (!(f.fear > 0)) { feel(f, f.trait === 'brave' ? -1 : -4); if (seen && Math.random() < .7) speak(f, 'scared'); } f.fear = 4; } if (d < fd && !walled(f.x, f.y + 1.1, f.z, m.x, m.y + .8, m.z)) { fd = d; foe = m; } }
   if (f.inn) { if (n && built.includes(f.inn)) return; f.inn = null; }
   if (foe) { f.held = 'spear'; const reach = foe.r + 1.5; if (fd > reach) walk(f, foe.x, foe.z, dt, 3.6, reach); else { f.face = turn(f.face, Math.atan2(f.x - foe.x, f.z - foe.z), .3); if ((f.cool -= dt) < 0) { f.cool = 1.05; f.swing = 1; const k = foe.hp; hurtMonster(foe, (f.job === 'guard' ? 24 : 13) * (f.trust >= 80 ? 1.35 : 1) * ({ cspear: 1.6, gsword: 2.1, spear: 1.25 }[f.wpn] || 1), (foe.x - f.x) / fd, (foe.z - f.z) / fd, 3); if (foe.dead && k > 0) feel(f, 5); } } return; }
-  if (f.job === 'follow') { if (P.x > 500) return wander(f, dt); if (P.swim) return; const d = far(f, P); if (d > 60) { f.x = P.x + 3; f.z = P.z + 3; } return void walk(f, P.x, P.z, dt, d > 7 ? 5.8 : 3.4, 2.6); }
+  if (f.fol) { if (P.x > 500) return wander(f, dt); if (P.swim) return; const d = far(f, P); if (d > 60) { f.x = P.x + 3; f.z = P.z + 3; } return void walk(f, P.x, P.z, dt, d > 7 ? 5.8 : 3.4, f.job === 'wary' ? 3.6 : 2.6); }
   if (n || S.t > .76) {
     if (f.job === 'guard') { const c = S.site || campAt(); f.beat = (f.beat || rand(6)) + dt * .12; f.held = 'spear'; return void walk(f, c.x + Math.cos(f.beat) * 7, c.z + Math.sin(f.beat) * 7, dt, 2, 1); }
     if (built.includes(f.hut)) { const [x, z] = outOf(f.hut, 0, 2.1); if (walk(f, x, z, dt, 3.4, .6)) f.inn = f.hut; return; }
@@ -1377,7 +1384,7 @@ function poseFolk(f, dt) {
   if (!f.met || f.down) { g.position.set(f.x, f.y + .16, f.z); g.rotation.set(1.5, f.face, 0, 'YXZ'); animate(R, 0, 0, { armR: .5, foreR: .4 }); R.legL.rotation.x = .25; for (const k in f.tool) f.tool[k].visible = false; if (!f.met) R.armR.rotation.x = 1 + Math.sin(perf * 2.2) * .5; return; }
   if (f.ride && P.car) { for (const k in f.tool) f.tool[k].visible = false; g.scale.setScalar(1); return poseDriver(R, P.car, .33); }
   f.step += (f.v || 0) * dt * 2.1; const run = clamp((f.v || 0) / 5, 0, 1), m = moodOf(f)[0], u = 1 - f.swing, act = f.swing > 0, arc = act ? (u < .3 ? lerp(0, 2.6, u / .3) : lerp(2.6, .2, smooth(.3, .62, u))) : 0, talk = f.wordsT > 0 && run < .1, happy = m === 'happy' && run < .1;
-  const lit = isNight() && f.job !== 'follow'; animate(R, run * .85, f.step, { armR: act ? (f.held === 'spear' ? 1.35 + Math.sin(u * 3.14) * .3 : arc) : f.held ? .15 : talk ? .7 + Math.sin(perf * 5) * .3 : undefined, foreR: act ? .22 : talk ? 1 : undefined, armL: lit ? .75 : m === 'scared' && run < .1 ? 1.5 : undefined, foreL: lit ? .6 : m === 'scared' && run < .1 ? 1.4 : undefined });
+  const lit = isNight() && !f.fol; animate(R, run * .85, f.step, { armR: act ? (f.held === 'spear' ? 1.35 + Math.sin(u * 3.14) * .3 : arc) : f.held ? .15 : talk ? .7 + Math.sin(perf * 5) * .3 : undefined, foreR: act ? .22 : talk ? 1 : undefined, armL: lit ? .75 : m === 'scared' && run < .1 ? 1.5 : undefined, foreL: lit ? .6 : m === 'scared' && run < .1 ? 1.4 : undefined });
   const slump = m === 'sad' || m === 'hungry' || m === 'thirsty' ? -.28 : m === 'hurt' ? -.35 : 0; R.torso.rotation.x = -run * .1 + slump * .4; R.head.rotation.x = -run * .1 + slump; R.head.position.z = slump * .28; const look2 = far(f, P) < 5 && run < .1 && !act; if (look2) { const a = Math.atan2(f.x - P.x, f.z - P.z), d = Math.atan2(Math.sin(a - f.face), Math.cos(a - f.face)); R.head.rotation.y = lerp(R.head.rotation.y, clamp(d, -1, 1), .1); if (Math.abs(d) > .9 && f.wordsT > 0) f.face = turn(f.face, a, .06); } else R.head.rotation.y *= .9;
   g.position.set(f.x, f.y + Math.abs(Math.sin(f.step)) * run * .05 + (happy ? Math.max(0, Math.sin(perf * 3 + f.look2 * 6)) * .03 : 0), f.z); g.rotation.set(0, f.face, 0, 'YXZ'); g.scale.setScalar(1 + f.flash * .4); f.tool.axe.visible = f.held === 'axe'; f.tool.spear.visible = f.held === 'spear'; f.tool.torch.visible = lit; if (lit) flicker(f.flame, .3);
 }
@@ -1405,7 +1412,7 @@ function drawTrack() {
 }
 function drawPeople() {
   $('ppP').textContent = folk.length ? 'Tap a person to track them. Their marker shows through trees and hills.' : 'Nobody has washed ashore yet. Keep an eye on the beach.';
-  $('ppG').innerHTML = folk.map((f, i) => { const w = wayTo(f), on = S.track === i, st = !f.met ? 'Waiting on the beach' : f.down ? 'Collapsed, needs help' : f.water < 22 ? 'Thirsty' : f.food < 22 ? 'Hungry' : f.hp < 35 ? 'Hurt' : f.job === 'wary' ? trustName(f) : JOBS[f.job]; return `<button data-f="${i}" aria-pressed="${on}">${icon('person')}<span><strong>${nameOf(f)}</strong><small${!f.met || needy(f) ? ' class="no"' : ''}>${st}</small></span><span class="cost">${w.d} m ${w.side}<br>${on ? 'Tracking' : 'Track'}</span></button>`; }).join('');
+  $('ppG').innerHTML = folk.map((f, i) => { const w = wayTo(f), on = S.track === i, st = !f.met ? 'Waiting on the beach' : f.down ? 'Collapsed, needs help' : f.water < 22 ? 'Thirsty' : f.food < 22 ? 'Hungry' : f.hp < 35 ? 'Hurt' : f.fol ? 'Following you' : f.job === 'wary' ? trustName(f) : JOBS[f.job]; return `<button data-f="${i}" aria-pressed="${on}">${icon('person')}<span><strong>${nameOf(f)}</strong><small${!f.met || needy(f) ? ' class="no"' : ''}>${st}</small></span><span class="cost">${w.d} m ${w.side}<br>${on ? 'Tracking' : 'Track'}</span></button>`; }).join('');
 }
 $('ppG').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; const i = +b.dataset.f; if (S.track === i) { S.track = -1; drawPeople(); } else { S.track = i; sfx.take(); close(); } });
 $('ppX').addEventListener('click', () => close());
@@ -1418,7 +1425,8 @@ function drawTalk() {
   const meter = (n, v, c) => `<div class="stat${v < 22 ? ' low' : ''}" style="--c:${c}">${n}<b><i style="width:${v}%"></i></b></div>`; $('tkH').innerHTML = meter('Health', f.hp, '#ee5038') + meter('Food', f.food, '#ffb52e') + meter('Water', f.water, '#58c7ea') + meter('Trust', f.trust, '#9be08a');
   $('tkG').innerHTML = S.pack.map((s, i) => s ? slotHTML(s, i) : '').join('') || '<p>Your backpack is empty.</p>'; $('tkP').textContent = f.wpn ? `Tap something to hand it over. ${f.name} is carrying a ${NAMES[f.wpn].toLowerCase()}.` : 'Tap something to hand it over: food, water, bandages, a weapon or materials.';
   $('tkN').textContent = f.name; $('tkM').textContent = `${trustName(f)}. ${moodOf(f)[1]}. ${f.trait[0].toUpperCase() + f.trait.slice(1)}.`; $('tkS').textContent = '“' + f.words + '”';
-  $('tkB').innerHTML = (f.down ? '' : `<h3>What should ${f.name} do?</h3><div class="opts">${Object.entries(JOBS).map(([k, t]) => btn('job-' + k, t, f.job === k, f.trust < TRUST[k])).join('')}</div>${f.trust < 60 ? `<p class="hint">${f.trust < 40 ? `${f.name} will not work for you yet. Share food and water, chat, and keep them safe to earn trust.` : 'Guarding and coming with you take more trust.'}</p>` : ''}`) + `<h3>Look after ${f.name}</h3><div class="opts">${f.down ? '' : btn('chat', 'Chat')}${n ? btn('take', `Take ${costText(f.bag)}`) : ''}</div>`;
+  $('tkF').innerHTML = f.down ? '' : `<button class="go" data-a="lead" aria-pressed="${!!f.fol}">${f.fol ? f.job === 'wary' ? 'Wait here' : 'Stop following me' : 'Follow me'}</button>`;
+  $('tkB').innerHTML = (f.down ? '' : `<h3>What should ${f.name} do?</h3><div class="opts">${Object.entries(JOBS).map(([k, t]) => btn('job-' + k, t, !f.fol && f.job === k, f.trust < TRUST[k])).join('')}</div>${f.trust < 60 ? `<p class="hint">${f.trust < 40 ? `${f.name} will not work for you yet. Share food and water, chat, and keep them safe to earn trust.` : 'Guarding takes more trust.'}</p>` : ''}`) + `<h3>Look after ${f.name}</h3><div class="opts">${f.down ? '' : btn('chat', 'Chat')}${n ? btn('take', `Take ${costText(f.bag)}`) : ''}</div>`;
 }
 function handOver(f, i) {
   const s0 = S.pack[i]; if (!s0) return; const k = s0.k, F = FOOD[k], one = () => { if (--s0.n <= 0) S.pack[i] = null; }; hudDirty = true;
@@ -1432,9 +1440,10 @@ function handOver(f, i) {
 }
 $('tkG').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && talkF) { handOver(talkF, +b.dataset.i); drawTalk(); } });
 $('tkX').addEventListener('click', () => close());
-$('tkB').addEventListener('click', e => {
+for (const id of ['tkB', 'tkF']) $(id).addEventListener('click', e => {
   const b = e.target.closest('[data-a]'), f = talkF; if (!b || !f) return; const a = b.dataset.a;
-  if (a.startsWith('job-') && f.trust >= TRUST[a.slice(4)]) { setJob(f, a.slice(4)); f.words = { home: S.site ? 'I will get back to building.' : 'I will find a good spot near you and build a home.', wood: 'Wood it is. I will put it in your chest.', stone: 'Stone. My back hurts already, but all right.', food: 'I will see what is growing out there.', guard: 'Nothing gets past me.', follow: 'Lead the way.' }[f.job]; play('talk', f, 1.5, voiceOf(f)); }
+  if (a.startsWith('job-') && f.trust >= TRUST[a.slice(4)]) { setJob(f, a.slice(4)); f.words = { home: S.site ? 'I will get back to building.' : 'I will find a good spot near you and build a home.', wood: 'Wood it is. I will put it in your chest.', stone: 'Stone. My back hurts already, but all right.', food: 'I will see what is growing out there.', guard: 'Nothing gets past me.' }[f.job]; play('talk', f, 1.5, voiceOf(f)); }
+  if (a === 'lead') { lead(f, !f.fol); say(f.fol ? `${f.name} is following you` : f.job === 'wary' ? `${f.name} will wait here` : `${f.name} has stopped following you`); }
   if (a === 'chat') { if (f.chat === 0) { feel(f, 7); trustUp(f, 9); f.words = STORY[f.story % STORY.length]; f.chat = 1; } else chatter(f); f.wordsT = 4; }
   if (a === 'take') { const o = f.bag; f.bag = {}; give(o); f.words = 'All yours.'; f.wordsT = 3; }
   drawTalk();
@@ -1449,9 +1458,10 @@ const FUR = 9, WOOL = 10, beasts = {};
 function makeBeast(D, far) {                   // far: a coarser skin on the same bones, for animals in the distance
   if (far) { const c = D.cell * 1.75, fat = r => Math.max(r, c * .8); D = { ...D, cell: c, melt: Math.max(D.melt, c * 1.6), prims: D.prims.map(p => typeof p[2] === 'number' ? [p[0], p[1], fat(p[2]), fat(p[3]), p[4]] : [p[0], p[1].map(fat), p[2]]) }; }
   const at = Object.fromEntries(D.bones.map((b, i) => [b[0], i])), groups = [mk([hide1(D.prims, D.cell, D.melt, D.rough || 0, D.kind || FUR)]), ...Object.entries(D.rigid).map(([, p]) => mk(p))], own = [-1, ...Object.keys(D.rigid).map(k => at[k])], g = joinG(groups), p = g.attributes.position, c = g.attributes.color, n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), col = new THREE.Color();
-  const near = (b, x, y, z) => { const [, , A, B, r] = b, X = B[0] - A[0], Y = B[1] - A[1], Z = B[2] - A[2], t = clamp(((x - A[0]) * X + (y - A[1]) * Y + (z - A[2]) * Z) / (X * X + Y * Y + Z * Z), 0, 1); return Math.hypot(x - A[0] - X * t, y - A[1] - Y * t, z - A[2] - Z * t) / r; };
+  const near = (b, x, y, z) => { const [, , A, B, r] = b, X = B[0] - A[0], Y = B[1] - A[1], Z = B[2] - A[2], t = clamp(((x - A[0]) * X + (y - A[1]) * Y + (z - A[2]) * Z) / (X * X + Y * Y + Z * Z), 0, 1); const e = x - A[0] - X * t, f = y - A[1] - Y * t, h = z - A[2] - Z * t; return Math.sqrt(e * e + f * f + h * h) / r; }, seen = new Map();
   for (let k = 0, i = 0; k < groups.length; k++) for (let e = i + groups[k].attributes.position.count; i < e; i++) {
     if (own[k] >= 0) { si[i * 4] = own[k]; sw[i * 4] = 1; continue; } const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (D.paint) { col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); D.paint(x, y, z, col); c.setXYZ(i, col.r, col.g, col.b); }
+    const key = x + ',' + y + ',' + z, was = seen.get(key); if (was != null) { for (let q = 0; q < 4; q++) { si[i * 4 + q] = si[was * 4 + q]; sw[i * 4 + q] = sw[was * 4 + q]; } continue; } seen.set(key, i);
     const w = D.bones.map((b, j) => [1 / (near(b, x, y, z) ** 6 + .02), j]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = w.reduce((a, b) => a + b[0], 0); w.forEach(([v, j], q) => { si[i * 4 + q] = j; sw[i * 4 + q] = v / s; });
   }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.computeBoundingSphere(); return { geo: g, bones: D.bones, at };
