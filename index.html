@@ -49,11 +49,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #times button{font-weight:600;opacity:.75;min-width:44px}
 #times button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 
-#day,#explore{background:var(--sand)}
+#day,#explore,#legend{background:var(--sand)}
 .trio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px 24px;margin-top:36px}
 .trio>div:first-child{grid-column:1/-1}.trio>div{grid-column:span 6}
 .trio img{aspect-ratio:16/9}.trio>div:first-child img{aspect-ratio:21/9;object-position:50% 80%}
-.trio h3{margin:14px 0 4px}.trio p{max-width:62ch}
+.trio.duo>div:first-child{grid-column:span 6}.trio.duo>div:first-child img{aspect-ratio:16/9;object-position:50% 50%}.trio h3{margin:14px 0 4px}.trio p{max-width:62ch}
 
 #home{background:var(--sand)}
 #home .pic{position:relative;aspect-ratio:16/8;max-height:86svh;width:100%;overflow:hidden}
@@ -105,7 +105,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
  #boat ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px){
- .trio>div,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
+ .trio>div,.trio.duo>div:first-child,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
  .trio>div:first-child img{aspect-ratio:4/3}
  #mobs img{aspect-ratio:4/3}.king{grid-template-columns:minmax(0,1fr)}
  #play .in{grid-template-columns:minmax(0,1fr)}
@@ -175,6 +175,15 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
    <dl><dt>Fire arrows</dt><dd>6 arrows, 2 coal, 2 fibre</dd><dt>Ballista</dt><dd>16 wood, 6 stone, 8 fibre</dd><dt>Warning bell</dt><dd>6 wood, 3 copper, 2 fibre</dd></dl></div>
 </div></section>
 
+<section id="legend" class="band"><div class="in">
+  <h2>Become a legend</h2>
+  <p class="lead">You get better at what you do most. Six skills grow as you fight, chop, swim, cook, build and dig, and each one lets you choose a perk at levels 3 and 5.</p>
+  <div class="trio duo">
+    <div><img src="img/legend.jpg" alt="The castaway in a crown, with a red macaw on one shoulder and a dog sitting in front, outside a log house hung with trophies" loading="lazy"><h3>Make two loyal friends</h3><p>Listen for barking on the beach from day 2, and look for a macaw by the crashed plane from day 3. Feed either one three times and it’s yours. The dog likes meat or fish, and the macaw likes fruit.</p></div>
+    <div><img src="img/lightning.jpg" alt="Lightning strikes a horned brute and two zombies around the castaway in a dark forest" loading="lazy"><h3>Win a weapon worth naming</h3><p>Beat the Drowned King to add fire, lightning or his chain to a weapon, then give it a name. There are also six trophies to win, which you wear and hang on your house.</p></div>
+  </div>
+</div></section>
+
 <section id="camp">
   <img src="img/folk.jpg" alt="Two castaways talking on the beach beside a wrecked rowing boat" loading="lazy">
   <div class="t"><h2>You won’t be alone for long</h2>
@@ -200,8 +209,8 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
 
 <section id="play" class="band night"><div class="in">
   <div class="w"><h2>Play it in your browser</h2><p class="lead">There is nothing to install. It works with touch on an iPad or phone, or with a keyboard and mouse, and it saves your island on the device you play on.</p></div>
-  <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd><dt>Compass</dt><dd>Open the map</dd></dl></div>
-  <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>M</dt><dd>Open the map</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
+  <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd><dt>Compass</dt><dd>Open the map</dd><dt>Star</dt><dd>Skills, weapons, trophies and pets</dd></dl></div>
+  <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>M</dt><dd>Open the map</dd><dt>K</dt><dd>Skills, weapons, trophies and pets</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
   <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a></div></div>
 </div></section>
 </main>

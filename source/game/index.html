@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Dead Tide</title>
-<meta name="claude:search" content="Dead Tide is a third-person 3D zombie survival game on a low-poly tropical desert island. The player customizes a castaway, gathers wood, stone and food by day, crafts weapons, builds barricades and campfires, and fights zombies and monsters that come out only at night, until a boat is built to escape the island. It has a giant boss, caves, a map that draws itself, eight landmarks, a mystery to piece together, a glider, a zipline and a raft. It plays with keyboard and mouse or touch.">
+<meta name="claude:search" content="Dead Tide is a third-person 3D zombie survival game on a low-poly tropical desert island. The player customizes a castaway, gathers wood, stone and food by day, crafts weapons, builds barricades and campfires, and fights zombies and monsters that come out only at night, until a boat is built to escape the island. It has a giant boss, caves, a map that draws itself, eight landmarks, a mystery to piece together, a glider, a raft, skills that grow, boss weapons, a dog and a macaw. It plays with keyboard and mouse or touch.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Stardos+Stencil:wght@700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f6efdf;--dim:#c9cdbf;--pine:#0d3a44;--pane:rgba(14,38,38,.82);--mango:#ffb52e;--coral:#ee5038}
@@ -118,6 +118,10 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 #map>div{width:min(720px,100%)}#mapC{display:block;width:min(100%,72vh);min-width:min(100%,300px);aspect-ratio:1;margin:0 auto;border-radius:8px;background:#e2d1aa;box-shadow:0 6px 24px rgba(0,0,0,.45);touch-action:pan-y;cursor:pointer}#map p{margin:8px 0 12px}#mapJ{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px;margin:0 0 16px}#mapJ h3{grid-column:1/-1;margin:6px 0 0;font-size:18px;color:var(--mango)}#mapJ button{display:flex;gap:10px;align-items:center;text-align:left;min-height:46px;padding:8px 12px;border-radius:9px;background:rgba(246,239,223,.09);font-size:16px;touch-action:pan-y}#mapJ svg{font-size:22px;color:var(--mango)}
 #note>div{background:#e9dcb9;color:#33261a;width:min(520px,100%);transform:rotate(-.5deg);box-shadow:0 14px 50px rgba(0,0,0,.6),inset 0 0 70px rgba(120,80,30,.35);border-radius:4px}#note h2{color:#6d2d18}#noB{white-space:pre-line;font:italic 20px/1.45 Georgia,"Times New Roman",serif}#noH{font-weight:700;color:#8a3b12}
 #bagR{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px;font-size:16px;line-height:1.25;color:var(--dim)}#bagR b{color:var(--mango)}
+#legend>div{width:min(640px,100%)}#lgT{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}#lgT button{position:relative;min-height:46px;padding:0 4px;border-radius:8px;background:rgba(246,239,223,.1);font-weight:700;font-size:clamp(14px,4vw,17px)}#lgT button[aria-pressed=true]{background:var(--ink);color:#1c2624}#lgT i{position:absolute;top:-4px;right:-2px;width:14px;height:14px;border-radius:50%;background:var(--mango)}
+#lgB{display:grid;gap:9px;margin-bottom:18px}#lgB h3{margin:4px 0 0;font-size:20px;color:var(--mango)}#lgB>p{margin:2px 0;color:var(--dim);font-size:16px}.sk{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:12px;border-radius:9px;background:rgba(246,239,223,.09)}.sk>svg{font-size:34px;color:var(--mango)}.sk.no{opacity:.62}.sk.due{box-shadow:inset 0 0 0 2px var(--mango)}.sk strong{font-size:19px;line-height:1.2}.sk em{font-style:normal;font-weight:400;font-size:16px;color:var(--dim)}.sk small{display:block;font-size:15px;line-height:1.3;color:var(--dim);margin-top:3px}.sk .got,.sk .got b{color:#ffd98a}.sk p{margin:9px 0 7px;font-size:16px}
+.bar{display:block;height:7px;border-radius:4px;background:rgba(0,0,0,.35);margin:7px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mango)}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button{padding:12px;border-radius:9px;background:var(--mango);color:#1c2624;text-align:left;align-content:start;display:grid;gap:3px;touch-action:pan-y}.two button small{color:#33301f;margin:0;font-size:15px;line-height:1.25}.two button svg{font-size:30px;color:#1c2624!important}.two.three{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sk label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:16px;color:var(--dim)}.sk input{width:100%;height:42px;padding:0 10px;border-radius:7px;border:2px solid rgba(246,239,223,.3);background:rgba(0,0,0,.2);color:var(--ink);font:inherit;font-weight:700;font-size:18px;user-select:text;-webkit-user-select:text}.fit{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.fit button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;border-radius:8px;background:rgba(246,239,223,.12);font-size:16px;font-weight:600;touch-action:pan-y}.fit button[aria-pressed=true]{background:var(--ink);color:#1c2624}
 @media(prefers-reduced-motion:reduce){#powers .ring{animation:none;background:var(--mango);color:#1d2b28}.stat.low,#toast p{animation:none}#pop p{animation:fade .9s forwards}@keyframes fade{70%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
@@ -138,7 +142,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
   <div id="aim"><span id="aimT"></span><i id="aimB"><u></u></i></div>
   <div id="pop" aria-live="polite"></div>
   <div id="toast" aria-live="polite"></div>
-  <div id="keys"><b>C</b> craft bar &nbsp; <b>Tab</b> all recipes &nbsp; <b>E</b> or click use &nbsp; <b>R</b> dodge &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>M</b> map &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
+  <div id="keys"><b>C</b> craft bar &nbsp; <b>Tab</b> all recipes &nbsp; <b>E</b> or click use &nbsp; <b>R</b> dodge &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>M</b> map &nbsp; <b>K</b> skills &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
   <div id="touch" hidden>
     <div id="stick" hidden><i></i></div>
     <button id="bAct" aria-label="Use or attack"></button><button id="bJump" aria-label="Jump"></button><button id="bRoll" aria-label="Dodge roll"></button>
@@ -199,6 +203,13 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 <section id="note" class="screen dlg" hidden><div>
   <h2 id="noT"></h2><p id="noB"></p><p id="noH" hidden></p>
   <div class="row"><button class="go" id="noX">Put it away</button></div>
+</div></section>
+
+<section id="legend" class="screen dlg" hidden><div>
+  <h2>Your legend</h2>
+  <div id="lgT" role="group" aria-label="What to look at"></div>
+  <div id="lgB"></div>
+  <div class="row"><button class="go" id="lgX">Close</button></div>
 </div></section>
 
 <section id="paused" class="screen dlg" hidden><div>
