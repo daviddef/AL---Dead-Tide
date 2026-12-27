@@ -49,7 +49,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #times button{font-weight:600;opacity:.75;min-width:44px}
 #times button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 
-#day,#explore,#legend{background:var(--sand)}
+#day,#explore,#legend,#crew{background:var(--sand)}
 .trio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:36px 24px;margin-top:36px}
 .trio>div:first-child{grid-column:1/-1}.trio>div{grid-column:span 6}
 .trio img{aspect-ratio:16/9}.trio>div:first-child img{aspect-ratio:21/9;object-position:50% 80%}
@@ -191,6 +191,15 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <p>Talk to them and share your food. They can gather supplies, stand guard, come exploring with you, or build huts and a wall until your two bases become one camp.</p></div>
   <img src="img/camp.jpg" alt="A camp from above, with a stone house, huts, a campfire and a palisade wall" loading="lazy">
 </section>
+
+<section id="crew" class="band"><div class="in">
+  <h2>A camp worth saving</h2>
+  <p class="lead">Everyone who washes ashore has a quest of their own and a talent. A cook keeps the stew hot, a smith makes your weapons hit harder, a lookout builds a crow’s nest, and a medic patches you up once a day.</p>
+  <div class="trio duo">
+    <div><img src="img/songs.jpg" alt="Survivors sit around a campfire at dusk, clapping, with shelters and a wooden lookout tower behind them" loading="lazy"><h3>Songs at dusk, and hard choices</h3><p>Settle arguments, sing by the fire and hold a feast after a Red Tide. But from day 4, some nights two strangers call for help, and you can only reach one.</p></div>
+    <div><img src="img/trader.jpg" alt="A bearded trader waves from the beach beside a rug of goods, with a striped sailing boat behind" loading="lazy"><h3>Trade with Marlow</h3><p>Marlow sails in on day 2 and every third day after that, with rare goods to swap for what you’ve gathered.</p></div>
+  </div>
+</div></section>
 
 <section id="boat">
   <img src="img/boat.jpg" alt="A finished red sailing boat on the sand at sunrise" loading="lazy">
