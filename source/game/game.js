@@ -784,7 +784,7 @@ const sfx = {
 };
 
 /* ---------- state ---------- */
-const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, dig: 0, dug: {}, holes: [], relics: [], folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0 });
+const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, made: {}, dig: 0, dug: {}, holes: [], relics: [], folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0 });
 let S = fresh(1), look = randomLook(), who = '', mode = 'load';   // modes: title, look, play, craft, paused, dead, ending, won
 const P = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, ground: true, swing: 0, cool: 0, hurt: 0, air: 100, top: 0, step: 0, moving: 0, sprint: false };
 const me = P, view = { yaw: 0, pitch: -.2, d: 4 };
@@ -1565,11 +1565,11 @@ const lacks = r => r.up ? myHouse() ? '' : shacks().length ? 'Stand next to your
 const owned = r => r.up ? !upGoal() : r.id === 'car' ? built.some(b => b.k === 'car') : r.tool ? !!S.has[r.id] : r.item && !r.many && (has(r.id) || r.id === 'spear' && has('cspear'));
 const ghostMat = new THREE.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: .5, depthWrite: false });
 function craft(r) {
-  if (owned(r)) return; if (lacks(r)) return say(lacks(r)); if (!can(r.cost)) { say('You need ' + costText(r.cost)); return; }
+  if (owned(r)) return; if (lacks(r)) return say(lacks(r)); if (!can(r.cost)) { say(`${r.name}: you need ${costText(r.cost)}`); return; }
   if (r.up) { upgradeHouse(); drawCraft(); return; }
   if (r.build && P.car) return say('Get out of the car first');
   if (r.build) { close(); placing = { r, m: new THREE.Mesh(buildGeo[r.id], ghostMat) }; scene.add(placing.m); say(touching ? 'Aim, then tap the hammer to place it' : 'Click to place, Q to cancel'); touchUI(); return; }
-  pay(r.cost); sfx.craft(); if (r.tool) { S.has[r.id] = 1; if (r.id === 'vest' || r.id === 'mail') dress(); if (r.id === 'bag') { fitPack(); dress(); } } else { give({ [r.id]: r.many || 1 }); if (WEAPON[r.id] && r.id !== 'pick' && r.id !== 'shovel' && r.id !== 'bow') S.weapon = held.now = r.id; } hudDirty = true;
+  pay(r.cost); noteMade(r.id); sfx.craft(); if (r.tool) { S.has[r.id] = 1; if (r.id === 'vest' || r.id === 'mail') dress(); if (r.id === 'bag') { fitPack(); dress(); } } else { give({ [r.id]: r.many || 1 }); if (WEAPON[r.id] && r.id !== 'pick' && r.id !== 'shovel' && r.id !== 'bow') S.weapon = held.now = r.id; } hudDirty = true;
   say(r.name + ' made'); drawCraft(); touchUI(); save();
 }
 function stepPlacing() {
@@ -1582,8 +1582,8 @@ function stepPlacing() {
   near(p.x, p.z, 4, o => { if (!o.gone && (o.rad || o.type === 'bush') && Math.hypot(o.x - p.x, o.z - p.z) < rr + (o.rad || .3) + (o.own || o.home ? -.25 : 0)) p.ok = false; });
   p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = p.ry; ghostMat.color.set(p.ok ? '#7dffb0' : '#ff5a48');
 }
-function finishPlace() { const p = placing; if (!p.ok) return say('No room to build here'); pay(p.r.cost); addBuild({ k: p.r.id, x: p.x, z: p.z, ry: p.ry, fuel: p.r.id === 'fire' ? 250 : 0, n: p.r.id === 'barrel' ? 6 : 0, open: p.r.id === 'shelter' }); sfx.chop(); sfx.craft(); puff(p.x, p.y + .5, p.z, '#d8c566', 14, { w: .8 }); if (p.r.id === 'wall' && can(p.r.cost) || p.r.id === 'spikes' && can(p.r.cost)) return; stopPlacing(); save(); }
-function stopPlacing() { if (!placing) return; scene.remove(placing.m); placing = null; touchUI(); }
+function finishPlace() { const p = placing; if (!p.ok) return say('No room to build here'); pay(p.r.cost); noteMade(p.r.id); hudDirty = true; addBuild({ k: p.r.id, x: p.x, z: p.z, ry: p.ry, fuel: p.r.id === 'fire' ? 250 : 0, n: p.r.id === 'barrel' ? 6 : 0, open: p.r.id === 'shelter' }); sfx.chop(); sfx.craft(); puff(p.x, p.y + .5, p.z, '#d8c566', 14, { w: .8 }); if (p.r.id === 'wall' && can(p.r.cost) || p.r.id === 'spikes' && can(p.r.cost)) return; stopPlacing(); save(); }
+function stopPlacing() { if (!placing) return; scene.remove(placing.m); placing = null; hudDirty = true; touchUI(); }
 function addBuild(b) {
   const T = BUILD[b.k], home = b.k === 'shelter'; if (home) { clearRes(b.x, b.z, 3.4); flatten(b.x, b.z, 3.9, 7.5); } b.y = heightAt(b.x, b.z); b.max = home ? LEVELS[b.lvl || 0].door : T.hp; if (!Number.isFinite(b.hp) || b.hp > b.max) b.hp = b.max;
   if (home) houseModel(b); else if (b.k === 'car') carModel(b); else b.m = b.k === 'wall' ? new THREE.Object3D() : mesh(buildGeo[b.k]); if (b.k === 'wall') wallsDirty = true;
@@ -1622,6 +1622,7 @@ function showBoat() { boatG.parts.forEach((m, i) => m.visible = i <= S.stage); }
 
 /* ---------- HUD and menus ---------- */
 const ICON = {
+  list: 'M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z',
   shovel: 'M16 2l6 6-1.500 1.500-2.200-2.200-7 7 2.200 2.200-5 5.200c-2 1-5 1-6.500.300C1 20 1.500 17 2.500 15.500l5-5 2.200 2.200 7-7-2.200-2.200z',
   gear: 'M10 1h4l.6 3 2 .9L19.300 3.300l2.800 2.800-1.700 2.600.9 2 3 .6v3l-3 .7-.9 2 1.700 2.600-2.800 2.800-2.700-1.700-2 .9-.6 3h-4l-.6-3-2-.9-2.700 1.700-2.800-2.800 1.700-2.600-.9-2-3-.7v-3l3-.6.9-2-1.700-2.600 2.800-2.800 2.700 1.600 2-.9zM12 8a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z', car: 'M3 11l3-6h9l4 6 3 1v5h-2a3 3 0 0 1-6 0h-4a3 3 0 0 1-6 0H2v-5zM7 7l-2 4h5V7zM12 7v4h4l-2-4zM7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', person: 'M12 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 22v-6c0-3 3-5 7-5s7 2 7 5v6z', talk: 'M3 4h18v12H11l-5 5v-5H3zM7 8v2h10V8zM7 11v2h7v-2z', camp: 'M12 3l10 18h-7l-3-6-3 6H2z', gate: 'M2 4h3v17H2zM19 4h3v17h-3zM5 7h14v2H5zM7 10h4v11H7zM12 10h5v11h-5z', bubble: 'M9 6a7 7 0 1 1 0 14A7 7 0 0 1 9 6zM18 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM6 11c1-2 2-2 4-2-2 1-3 2-3 4z', fish: 'M2 12c3-6 10-8 15-3l5-4v14l-5-4c-5 5-12 3-15-3zM7 10a1.300 1.300 0 1 0 .1 0z', mat: 'M2 15l5-7h15l-5 7zM2 16h15v3H2zM8 10l-2 3h3l2-3z',
   heart: 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z', food: 'M14 3a7 7 0 0 1 4 12c-2 2-5 2-7 1l-4 4a2 2 0 1 1-3 1 2 2 0 1 1 1-3l4-4C6 9 9 3 14 3z', drop: 'M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z', bolt: 'M14 2 4 14h6l-1 8 11-13h-7z',
@@ -1636,7 +1637,22 @@ $('stats').innerHTML = STATS.map(([k, i, c, n]) => `<div class="stat" id="s-${k}
 let hudDirty = true, touching = isTouch, says = [];
 function say(t) { says = says.filter(x => x.isConnected); if (says.length && says.at(-1).textContent === t) return; const p = document.createElement('p'); p.textContent = t; $('toast').append(p); says.push(p); if (says.length > 3) says.shift().remove(); setTimeout(() => p.remove(), 3400); }
 const slotHTML = (s, i, on) => s ? `<button data-i="${i}" class="${FOOD[s.k] ? 'eat' : ''}${on ? ' on' : ''}" aria-label="${NAMES[s.k]}, ${s.n}">${icon(s.k)}${s.k === 'water' ? `<b>${s.n}/${FLASK}</b>` : stackOf(s.k) > 1 ? `<b>${s.n}</b>` : ''}</button>` : `<button data-i="${i}" class="none" aria-label="Empty space"></button>`;
-function drawInv() { hudDirty = false; const w = weapon(); $('inv').innerHTML = S.pack.slice(0, 7).map((s, i) => slotHTML(s, i, s && (s.k === 'torch' || s.k === 'lantern' ? S.torch : s.k === w))).join('') + `<button data-bag="1" aria-label="Open backpack">${icon('bag')}<b>${S.pack.filter(Boolean).length}/${S.pack.length}</b></button>`; if (S.torch && !hasLight()) S.torch = 0; touchUI(); }
+// The bottom bar can show the pack or the things you craft most. Slots keep their place while the bar is open, so a tap never lands on something that just moved.
+const STARTERS = ['fire', 'spear', 'shovel', 'pick', 'mat', 'bandage', 'shelter', 'chest', 'arrow', 'bow', 'wall', 'bed', 'furnace', 'sharp', 'spikes', 'gate', 'stew', 'vest', 'barrel', 'post', 'bag', 'lantern', 'cspear', 'mail', 'gsword', 'house', 'car'];
+const SHORT = { fire: 'Fire', pick: 'Pickaxe', mat: 'Mat', shelter: 'Shack', chest: 'Chest', arrow: 'Arrows', wall: 'Wall', sharp: 'Axe', vest: 'Vest', barrel: 'Barrel', post: 'Post', bag: 'Big pack', cspear: 'Spear', mail: 'Armour', gsword: 'Sword', house: 'Upgrade', car: 'Car' };
+let craftBar = false, barIds = [], barHTML = '';
+const recipe = id => RECIPES.find(r => r.id === id), noteMade = id => { S.made[id] = (S.made[id] || 0) + 1; };
+function fillBar(fresh1) {
+  if (fresh1) barIds = []; const rank = id => (S.made[id] || 0) * 10 - STARTERS.indexOf(id) * .1 - (lacks(recipe(id)) ? 3 : 0), spare = STARTERS.filter(id => !barIds.includes(id) && !owned(recipe(id))).sort((a, b) => rank(b) - rank(a));
+  for (let i = 0; i < 7; i++) if (!barIds[i] || owned(recipe(barIds[i]))) barIds[i] = spare.shift();
+}
+function toggleBar(on = !craftBar) { craftBar = on; if (on) fillBar(true); drawInv(); }
+function drawBar() {
+  fillBar(); const t = barIds.map((id, i) => { if (!id) return '<button class="none" aria-label="Empty space"></button>'; const r = recipe(id), ok = !lacks(r) && can(r.cost); return `<button data-c="${i}" class="mk${ok ? ' ok' : ''}${placing?.r === r ? ' on' : ''}" aria-label="Craft ${r.name.toLowerCase()}, ${costText(r.cost)}">${icon(id)}<small>${SHORT[id] || r.name}</small></button>`; }).join('') + `<button data-all="1" class="mk" aria-label="Everything you can craft">${icon('list')}<small>All</small></button>`;
+  if (t !== barHTML || !$('inv').querySelector('[data-all]')) $('inv').innerHTML = barHTML = t;
+}
+function tapBar(i) { const r = recipe(barIds[i]); if (!r) return; const same = placing?.r === r; stopPlacing(); if (!same) craft(r); hudDirty = true; }
+function drawInv() { hudDirty = false; $('bCraft').classList.toggle('on', craftBar); if (craftBar) { drawBar(); if (S.torch && !hasLight()) S.torch = 0; return touchUI(); } const w = weapon(); $('inv').innerHTML = S.pack.slice(0, 7).map((s, i) => slotHTML(s, i, s && (s.k === 'torch' || s.k === 'lantern' ? S.torch : s.k === w))).join('') + `<button data-bag="1" aria-label="Open backpack">${icon('bag')}<b>${S.pack.filter(Boolean).length}/${S.pack.length}</b></button>`; if (S.torch && !hasLight()) S.torch = 0; touchUI(); }
 function goal() {
   const n = isNight(), of = (k, c) => `${NAMES[k].toLowerCase()} ${Math.min(count(k), c)}/${c}`, list = c => { const t = Object.entries(c).map(([k, v]) => of(k, v)).join(', '); return t[0].toUpperCase() + t.slice(1); };
   if (S.won) return ['You could leave any time', 'The boat is waiting'];
@@ -1650,10 +1666,10 @@ function goal() {
   if (S.stage < 4) return ['Boat: ' + STAGES[S.stage].label.toLowerCase(), 'Still needs ' + costText(needs())];
   return ['The boat is ready', 'Go to it and get ready to sail'];
 }
-const cx = $('compass').getContext('2d'); let pathCache = {};
+let barT = 0; const cx = $('compass').getContext('2d'); let pathCache = {};
 function drawHud() {
   for (const [k] of STATS) { const e = $('s-' + k); const v = k === 'air' ? P.air : S[k]; e.querySelector('i').style.width = v + '%'; e.classList.toggle('low', v < 22 && k !== 'stam'); if (k === 'air') e.hidden = v > 99; }
-  if (hudDirty) drawInv(); const hr = Math.floor(S.t * 24), mi = Math.floor(S.t * 144 % 6) * 10;
+  if (craftBar && perf > barT) { barT = perf + .4; hudDirty = true; } if (hudDirty) drawInv(); const hr = Math.floor(S.t * 24), mi = Math.floor(S.t * 144 % 6) * 10;
   $('when').textContent = `Day ${S.day}, ${hr}:${String(mi).padStart(2, '0')}`; const [a, b] = goal(); $('g1').textContent = a; $('g2').textContent = b;
   $('aimT').textContent = placing ? (placing.ok ? 'Place ' + placing.r.name.toLowerCase() : 'No room here') : target ? target.label : ''; const bar = !placing && target?.bar; $('aimB').hidden = bar == null || bar === false; if (bar) $('aimB').firstChild.style.width = bar * 100 + '%';
   $('fx').style.opacity = clamp(P.hurt * .8 + (S.hp < 30 ? .35 + Math.sin(perf * 5) * .1 : 0), 0, 1);
@@ -1689,10 +1705,10 @@ function show(m) {
   $('keys').hidden = touching; if (m !== 'play') { input.clear(); if (document.pointerLockElement) document.exitPointerLock(); } touchUI(); if (m === 'craft') drawCraft(); if (m === 'people') drawPeople(); if (m === 'bag') drawBag(); else sel = -1; if (m === 'play') canvas.focus({ preventScroll: true });
 }
 const close = () => { show('play'); lock(); };
-function touchUI() { $('touch').hidden = !touching || mode !== 'play'; $('bTorch').hidden = !hasLight(); $('bTorch').classList.toggle('on', !!S.torch); $('bCancel').hidden = !placing; $('bCraft').hidden = !!placing; actIcon = ''; }
-let actIcon = ''; $('bJump').innerHTML = icon('jump'); $('bCraft').innerHTML = icon('hammer'); $('bTorch').innerHTML = icon('torch'); $('bCancel').innerHTML = icon('x'); $('pause').innerHTML = icon('pause'); $('bFolk').innerHTML = icon('person');
+function touchUI() { $('touch').hidden = !touching || mode !== 'play'; $('bTorch').hidden = !hasLight(); $('bTorch').classList.toggle('on', !!S.torch); $('bCancel').hidden = !placing; $('bCraft').hidden = $('bBag').hidden = !!placing; actIcon = ''; }
+let actIcon = ''; $('bJump').innerHTML = icon('jump'); $('bCraft').innerHTML = icon('hammer'); $('bBag').innerHTML = icon('bag'); $('bTorch').innerHTML = icon('torch'); $('bCancel').innerHTML = icon('x'); $('pause').innerHTML = icon('pause'); $('bFolk').innerHTML = icon('person');
 function drawAct() { const k = placing ? 'hammer' : !target || target.kind === 'mob' ? weapon() || 'hand' : target.kind === 'res' && TYPES[target.o.type].tool ? (rocky(target.o.type) && has('pick') ? 'pick' : 'axe') : { dig: 'shovel', fish: 'fish', cave: 'cave', leave: 'cave', door: 'shelter', furn: 'furnace', barrel: 'drop', drink: 'drop', cook: 'food', fuel: 'wood', sail: 'boat', boat: 'hammer', chest: 'chest', loot: 'chest', mend: 'hammer', prop: 'hammer', carfit: 'hammer', carfix: 'hammer', drive: 'car', exit: 'x', talk: 'talk', rest: 'bed' }[target.kind] || 'hand'; if (k !== actIcon) $('bAct').innerHTML = icon(actIcon = k); }
-function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold to repeat'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'craft'], ['Person', 'find anyone who has washed ashore'], ['Shovel', 'tap it in your backpack to hold it, then the big button digs anywhere'], ['Backpack', 'tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack'], ['C', 'craft'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['Shovel', 'pick it from your backpack, then click to dig anywhere'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold to repeat'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'switch the bottom bar between your backpack and crafting. Tap All for the full list'], ['Person', 'find anyone who has washed ashore'], ['Shovel', 'tap it in your backpack to hold it, then the big button digs anywhere'], ['Backpack', 'open it with the round button. Tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack'], ['C', 'switch the bottom bar to crafting, then 1 to 7 makes things. Tab opens the full list'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['Shovel', 'pick it from your backpack, then click to dig anywhere'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 
 // character screen
 let lookBack = 'new', spin = 0;
@@ -1732,15 +1748,15 @@ addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 $('bAct').addEventListener('pointerdown', e => { e.preventDefault(); btnAct = true; looks.set(e.pointerId, [e.clientX, e.clientY]); }); for (const n of ['pointerup', 'pointercancel']) $('bAct').addEventListener(n, () => btnAct = false);
 $('bJump').addEventListener('pointerdown', e => { e.preventDefault(); wantJump = holdJump = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(n, () => holdJump = false);
 const torch = () => { if (hasLight()) { S.torch = S.torch ? 0 : 1; hudDirty = true; touchUI(); } }; const tap = (id, f) => $(id).addEventListener('click', f);
-tap('bCraft', () => show('craft')); tap('bTorch', torch); tap('bCancel', stopPlacing); tap('pause', () => pause()); tap('bFolk', () => { if (mode === 'play') show('people'); }); tap('craftX', close); tap('resume', close);
-$('inv').addEventListener('pointerdown', e => { if (mode !== 'play') return; if (e.target.closest('[data-bag]')) { e.preventDefault(); chest = null; return show('bag'); } const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); useSlot(+b.dataset.i); } });
+tap('bCraft', () => { if (mode === 'play') toggleBar(); }); tap('bBag', () => { if (mode === 'play') { toggleBar(false); chest = null; show('bag'); } }); tap('bTorch', torch); tap('bCancel', stopPlacing); tap('pause', () => pause()); tap('bFolk', () => { if (mode === 'play') show('people'); }); tap('craftX', close); tap('resume', close);
+$('inv').addEventListener('pointerdown', e => { if (mode !== 'play') return; if (e.target.closest('[data-all]')) { e.preventDefault(); stopPlacing(); return show('craft'); } const m = e.target.closest('[data-c]'); if (m) { e.preventDefault(); return tapBar(+m.dataset.c); } if (e.target.closest('[data-bag]')) { e.preventDefault(); chest = null; return show('bag'); } const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); useSlot(+b.dataset.i); } });
 $('list').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) craft(RECIPES[b.dataset.r]); });
 function pause() { if (mode !== 'play') return; save(); help(); show('paused'); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; if (e.repeat) { if (mode === 'play') e.preventDefault(); return; }
   if (['craft', 'bag', 'talk', 'people'].includes(mode) && ['KeyC', 'KeyB', 'KeyE', 'KeyF', 'Tab', 'Escape'].includes(e.code)) { e.preventDefault(); return close(); } if (mode === 'paused' && e.code === 'Escape') return close(); if (mode !== 'play') return;
   if (['Space', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); keys[e.code] = true;
-  if (e.code === 'KeyC' || e.code === 'Tab') show('craft'); if (e.code === 'KeyT') torch(); if (e.code === 'KeyQ') stopPlacing(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code === 'KeyF') return show('people'); if (e.code === 'KeyB') { chest = null; show('bag'); } const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 7) useSlot(n - 1);
+  if (e.code === 'KeyC') toggleBar(); if (e.code === 'Tab') { e.preventDefault(); stopPlacing(); show('craft'); } if (e.code === 'KeyT') torch(); if (e.code === 'KeyQ') stopPlacing(); if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code === 'KeyF') return show('people'); if (e.code === 'KeyB') { chest = null; show('bag'); } const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 7) craftBar ? tapBar(n - 1) : useSlot(n - 1);
 });
 addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => input.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); AC?.suspend?.(); } else AC?.resume?.().catch(() => {}); });
 for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
@@ -1770,7 +1786,7 @@ function giveBack() {
 }
 const STAGES1 = [{ stone: 12 }, { wood: 20 }, { fibre: 10, hide: 2 }];
 function load(d) {
-  d = upgrade(d); stopPlacing(); clearMobs(); chest = null; S = Object.assign(fresh(d.seed), JSON.parse(JSON.stringify(d))); fitPack(); buildWorld(S.seed); for (const [id, g] of d.gone || []) if (res[id]) { res[id].gone = g; place(res[id]); } for (const b of S.builds) addBuild({ ...b }); S.builds = []; giveBack(); for (const q of S.drops) addDrop(q.k, q.n, q.x, q.z).auto = q.auto; S.drops = [];
+  d = upgrade(d); stopPlacing(); clearMobs(); chest = null; craftBar = false; S = Object.assign(fresh(d.seed), JSON.parse(JSON.stringify(d))); fitPack(); buildWorld(S.seed); for (const [id, g] of d.gone || []) if (res[id]) { res[id].gone = g; place(res[id]); } for (const b of S.builds) addBuild({ ...b }); S.builds = []; giveBack(); for (const q of S.drops) addDrop(q.k, q.n, q.x, q.z).auto = q.auto; S.drops = [];
   P.car = null; if (!d.gone) { P.x = spawn.x; P.z = spawn.z; view.yaw = Math.atan2(spawn.x, spawn.z); } else { P.x = d.x; P.z = d.z; view.yaw = d.yaw || 0; } view.pitch = -.2; P.y = heightAt(P.x, P.z); P.face = view.yaw; P.vx = P.vz = P.vy = 0; P.ground = true; P.hurt = 0; P.swim = P.wasSwim = false; P.air = 100; P.top = -99; spawnLeft = d.spawnLeft || 0; spawnIn = 2; wasNight = isNight();
   addMounds(); loadFolk(S.folk); dress(); held.now = weapon(); showBoat(); for (let i = 0; i < HERD; i++) { addBoar(0, i < 3); addBoar(1, i < 4); } addSeaLife(); hudDirty = true;
 }
@@ -1899,7 +1915,7 @@ function loop(now) {
 }
 function boot(d) {
   const l = read('deadtide-look'); if (l?.look) { for (const k in LOOKS) if (Number.isInteger(l.look[k])) look[k] = clamp(l.look[k], 0, (LOOKS[k].opts || LOOKS[k].sw).length - 1); who = String(l.who || '').slice(0, 16); }
-  if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); window.deadtide = { get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
+  if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); window.deadtide = { toggleBar, tapBar, get barIds() { return barIds; }, stopPlacing, finishPlace, get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
   if (!window.__still) requestAnimationFrame(t => { last = t; loop(t); });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode) ? { save: pack() } : {});

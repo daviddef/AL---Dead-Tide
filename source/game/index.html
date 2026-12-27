@@ -31,6 +31,7 @@ svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
 .slots button.eat{color:#ffd98a}.slots button.none{opacity:.55}.slots button.on{border-color:var(--mango);background:rgba(120,78,10,.8)}
 .slots b{position:absolute;right:4px;bottom:1px;font-size:15px;line-height:1.1;color:var(--ink);text-shadow:0 0 3px #000,0 0 3px #000}
 #inv{--n:8;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;width:min(calc(var(--n)*58px),calc(100vw - 16px));pointer-events:auto}
+#inv .mk{grid-template-rows:1fr auto;padding:4px 0 2px;color:var(--ink)}#inv .mk>svg{opacity:.5}#inv .mk small{font-size:11.5px;letter-spacing:-.2px;line-height:1.1;font-weight:600;white-space:nowrap;opacity:.75}#inv .mk.ok{border-color:#9be08a;background:rgba(30,84,58,.82)}#inv .mk.ok>svg,#inv .mk.ok small,#inv [data-all]>svg{opacity:1}#inv .mk.on{border-color:var(--mango);background:rgba(120,78,10,.8)}
 #hud::before{content:"";position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(4,22,28,.55),transparent)}
 #bag .slots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 16px}#bag h3{margin:0;font-size:18px}
 #right{position:absolute;right:12px;top:46px;width:min(210px,42vw);text-align:right}
@@ -48,11 +49,11 @@ svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
 #touch button{position:absolute;pointer-events:auto;border-radius:50%;width:56px;height:56px;display:grid;place-items:center;font-size:26px;background:rgba(14,38,38,.62);border:2px solid rgba(246,239,223,.5)}
 #touch button:active,#touch .on{background:var(--mango);color:#1d2b28;border-color:var(--ink)}
 #touch #bAct{right:22px;bottom:34px;width:92px;height:92px;font-size:42px}
-#touch #bJump{right:126px;bottom:28px}#touch #bCraft{right:112px;bottom:98px}#touch #bTorch{right:40px;bottom:140px}
+#touch #bJump{right:126px;bottom:28px}#touch #bCraft{right:112px;bottom:98px}#touch #bTorch{right:40px;bottom:140px}#touch #bBag{right:110px;bottom:168px}
 #touch #bCancel{right:112px;bottom:98px;background:var(--coral)}
-@media(max-aspect-ratio:1/1){#touch{position:absolute;inset:0 0 58px}}
-@media(min-width:700px) and (min-height:600px){#touch button{width:72px;height:72px;font-size:33px}#touch #bAct{width:122px;height:122px;font-size:56px;right:34px;bottom:44px}#touch #bJump{right:172px;bottom:36px}#touch #bCraft,#touch #bCancel{right:158px;bottom:128px}#touch #bTorch{right:66px;bottom:184px}
-#left{width:200px;left:18px}.stat{font-size:22px;margin-bottom:9px}.stat b{height:11px}#right{width:260px;right:18px}#clock{font-size:21px}#goal{font-size:19px}#aim{font-size:21px}#inv{width:min(calc(var(--n)*70px),calc(100vw - 24px))}#inv button{font-size:33px}#keys{bottom:92px}}
+@media(max-aspect-ratio:1/1){#touch{position:absolute;inset:0 0 58px}}@media(max-width:600px) and (max-aspect-ratio:1/1){#aim{top:56%}}
+@media(min-width:700px) and (min-height:600px){#touch button{width:72px;height:72px;font-size:33px}#touch #bAct{width:122px;height:122px;font-size:56px;right:34px;bottom:44px}#touch #bJump{right:172px;bottom:36px}#touch #bCraft,#touch #bCancel{right:158px;bottom:128px}#touch #bTorch{right:66px;bottom:184px}#touch #bBag{right:150px;bottom:218px}
+#left{width:200px;left:18px}.stat{font-size:22px;margin-bottom:9px}.stat b{height:11px}#right{width:260px;right:18px}#clock{font-size:21px}#goal{font-size:19px}#aim{font-size:21px}#inv{width:min(calc(var(--n)*70px),calc(100vw - 24px))}#inv button{font-size:33px}#inv .mk small{font-size:14px}#keys{bottom:92px}}
 @media(min-width:700px) and (min-height:600px) and (max-aspect-ratio:1/1){#touch{inset:0 0 76px}}
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(246,239,223,.45);background:rgba(14,38,38,.25)}
 #stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(246,239,223,.75)}
@@ -123,11 +124,11 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
   </div>
   <div id="aim"><span id="aimT"></span><i id="aimB"><u></u></i></div>
   <div id="toast" aria-live="polite"></div>
-  <div id="keys"><b>C</b> craft &nbsp; <b>E</b> or click use &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
+  <div id="keys"><b>C</b> craft bar &nbsp; <b>Tab</b> all recipes &nbsp; <b>E</b> or click use &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
   <div id="touch" hidden>
     <div id="stick" hidden><i></i></div>
     <button id="bAct" aria-label="Use or attack"></button><button id="bJump" aria-label="Jump"></button>
-    <button id="bCraft" aria-label="Craft"></button><button id="bTorch" aria-label="Torch" hidden></button>
+    <button id="bCraft" aria-label="Craft"></button><button id="bBag" aria-label="Open backpack"></button><button id="bTorch" aria-label="Torch" hidden></button>
     <button id="bCancel" aria-label="Cancel building" hidden></button>
   </div>
 </div>
