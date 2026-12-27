@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parent
 GAME = ROOT / "source" / "game"
 SITE = ROOT / "source" / "website"
 SCRIPT_TAG = '<script type="module" src="./game.js"></script>'
-GAME_LINK = re.compile(r'href="https://claude\.ai/artifact/PYbH76ZPYYQxA681jg24ty"')
+GAME_LINK = re.compile(
+    r'href="https://claude\.ai/artifact/PYbH76ZPYYQxA681jg24ty"(?: target="_blank" rel="noopener")?'
+)
 
 
 def copy_images(src, dst):
@@ -44,7 +46,7 @@ def build():
     (ROOT / "play" / "index.html").write_text(public(page), encoding="utf-8")
 
     site = (SITE / "index.html").read_text(encoding="utf-8")
-    site, links = GAME_LINK.subn('href="play/"', site)
+    site, links = GAME_LINK.subn('href="play/?new"', site)
     if not links or "claude.ai/" in site:
         sys.exit("The website's Play links have changed; check publish.py.")
     site = site.replace("<title>Dead Tide website</title>", "<title>Dead Tide</title>")
