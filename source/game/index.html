@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Dead Tide</title>
-<meta name="claude:search" content="Dead Tide is a third-person 3D zombie survival game on a low-poly tropical desert island. The player customizes a castaway, gathers wood, stone and food by day, crafts weapons, builds barricades and campfires, and fights zombies and monsters that come out only at night, until a boat is built to escape the island. It has a giant boss, caves, a map that draws itself, eight landmarks, a mystery to piece together, a glider, a raft, skills that grow, boss weapons, a dog and a macaw. It plays with keyboard and mouse or touch.">
+<meta name="claude:search" content="Dead Tide is a third-person 3D zombie survival game on a low-poly tropical desert island. The player customizes a castaway, gathers wood, stone and food by day, crafts weapons, builds barricades and campfires, and fights zombies and monsters that come out only at night, until a boat is built to escape the island. It has a giant boss, caves, a map that draws itself, eight landmarks, a mystery to piece together, a glider, a raft, skills that grow, boss weapons, a dog, a macaw and survivors with quests. It plays with keyboard and mouse or touch.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Stardos+Stencil:wght@700&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#f6efdf;--dim:#c9cdbf;--pine:#0d3a44;--pane:rgba(14,38,38,.82);--mango:#ffb52e;--coral:#ee5038}
@@ -63,6 +63,7 @@ svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(246,239,223,.45);background:rgba(14,38,38,.25)}
 #stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(246,239,223,.75)}
 
+#tkQ .mind{margin:12px 0;padding:12px 14px;border-radius:9px;background:rgba(246,239,223,.09)}#tkQ .mind h3{margin:0 0 4px;color:var(--mango)}#tkQ .mind p{margin:0 0 8px}#tkQ .mind .opts{margin:0}#tkQ .opts{margin:10px 0}#tkQ .opts button{text-align:left}#tkQ button:disabled{opacity:.45}#tkQ .tal{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;margin:10px 0;font-size:16px}#tkQ .tal svg{font-size:24px;color:var(--mango)}#tkQ .mind .hint{margin:0;font-size:16px;opacity:.85}#noB{white-space:pre-line}
 #ppG .cost{display:block;text-align:right}#ppG button[aria-pressed=true]{outline:2px solid var(--mango)}
 #trkL{margin:8px 0 0;font-size:16px;font-weight:700;color:#fff}@media(min-width:700px) and (min-height:600px){#trkL{font-size:19px}}
 #trk{position:fixed;left:0;top:0;pointer-events:none;text-align:center;font-weight:700;font-size:16px;color:#fff;text-shadow:0 1px 3px #000}#trk i{display:block;width:0;height:0;margin:0 auto 2px;border:8px solid transparent;border-top:11px solid #fff;border-bottom:0;order:2}#trk{display:flex;flex-direction:column}
@@ -88,15 +89,15 @@ h2{font-size:clamp(32px,7vw,46px)}
 .dlg{background:rgba(7,20,21,.55);padding:16px}
 .dlg>div{margin:auto;width:min(560px,100%);background:var(--pine);border-radius:14px;padding:clamp(18px,4vw,30px)}
 .dlg p{margin:10px 0 18px}
-:is(#list,#ppG){display:grid;gap:8px;margin:16px 0}
-:is(#list,#ppG) h3{margin:10px 0 0;font-size:18px;color:var(--mango)}
-:is(#list,#ppG) small .no{display:inline}
-:is(#list,#ppG) button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;padding:10px 12px;min-height:62px;border-radius:9px;background:rgba(246,239,223,.09);touch-action:pan-y}
-:is(#list,#ppG) button>svg{font-size:36px;color:var(--mango)}
-:is(#list,#ppG) strong{display:block;font-size:18px;line-height:1.2}:is(#list,#ppG) small{font-size:15px;color:var(--dim);line-height:1.2;display:block}
-:is(#list,#ppG) .cost{display:flex;gap:9px;font-weight:700}:is(#list,#ppG) .cost span{display:flex;align-items:center;gap:3px}:is(#list,#ppG) .no{color:#ff9a86}
-:is(#list,#ppG) button[aria-disabled=true]{opacity:.62;cursor:default}
-:is(#list,#ppG) button:not([aria-disabled=true]):hover{background:rgba(246,239,223,.2)}
+:is(#list,#ppG,#trG){display:grid;gap:8px;margin:16px 0}
+:is(#list,#ppG,#trG) h3{margin:10px 0 0;font-size:18px;color:var(--mango)}
+:is(#list,#ppG,#trG) small .no{display:inline}
+:is(#list,#ppG,#trG) button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;padding:10px 12px;min-height:62px;border-radius:9px;background:rgba(246,239,223,.09);touch-action:pan-y}
+:is(#list,#ppG,#trG) button>svg{font-size:36px;color:var(--mango)}
+:is(#list,#ppG,#trG) strong{display:block;font-size:18px;line-height:1.2}:is(#list,#ppG,#trG) small{font-size:15px;color:var(--dim);line-height:1.2;display:block}
+:is(#list,#ppG,#trG) .cost{display:flex;gap:9px;font-weight:700}:is(#list,#ppG,#trG) .cost span{display:flex;align-items:center;gap:3px}:is(#list,#ppG,#trG) .no{color:#ff9a86}
+:is(#list,#ppG,#trG) button[aria-disabled=true]{opacity:.62;cursor:default}
+:is(#list,#ppG,#trG) button:not([aria-disabled=true]):hover{background:rgba(246,239,223,.2)}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14px 0 20px}dt{font-weight:700}dd{margin:0;color:var(--dim)}
 #look{pointer-events:none;overflow:hidden;align-items:stretch;justify-content:flex-end}
 #look>div{pointer-events:auto;width:min(440px,46vw);background:var(--pine);padding:22px 24px;overflow:auto;touch-action:pan-y}
@@ -183,6 +184,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 <section id="talk" class="screen dlg" hidden><div>
   <h2 id="tkN"></h2><p id="tkM"></p><div id="tkH"></div><p id="tkS"></p>
   <div id="tkF"></div>
+  <div id="tkQ"></div>
   <h3>Give from your backpack</h3><p id="tkP"></p><div id="tkG" class="slots"></div>
   <div id="tkB"></div>
   <div class="row"><button class="go" id="tkX">Goodbye</button></div>
@@ -191,6 +193,11 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 <section id="people" class="screen dlg" hidden><div>
   <h2>People</h2><p id="ppP"></p><div id="ppG"></div>
   <div class="row"><button class="go" id="ppX">Close</button></div>
+</div></section>
+
+<section id="trade" class="screen dlg" hidden><div>
+  <h2>Marlow the trader</h2><p id="trS"></p><div id="trG"></div>
+  <div class="row"><button class="go" id="trX">Fair winds</button></div>
 </div></section>
 
 <section id="map" class="screen dlg" hidden><div>
