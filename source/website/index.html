@@ -69,6 +69,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #mobs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:44px 24px;margin-top:36px}
 #mobs>div{grid-column:span 2}#mobs>div:nth-child(n+4){grid-column:span 3}
 #mobs img{aspect-ratio:1}#mobs>div:nth-child(n+4) img{aspect-ratio:16/9}
+.king{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px;margin-top:56px}.king img{grid-column:1/-1;aspect-ratio:16/9}.king h3{margin:0 0 6px;font-size:30px}.king p{margin:0}.king dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:4px 0 0;align-content:start}.king dt{font-weight:700}.king dd{margin:0}
 #mobs h3{margin:14px 0 4px;font-size:26px}
 #mobs dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;margin-top:12px;font-size:16px}
 #mobs dd{height:10px;border-radius:5px;background:#24384a}#mobs i{display:block;height:100%;border-radius:5px;background:#ff6a4d}
@@ -106,7 +107,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
 @media(max-width:620px){
  .trio>div,#mobs>div,#mobs>div:nth-child(n+4){grid-column:1/-1}
  .trio>div:first-child img{aspect-ratio:4/3}
- #mobs img{aspect-ratio:4/3}
+ #mobs img{aspect-ratio:4/3}.king{grid-template-columns:minmax(0,1fr)}
  #play .in{grid-template-columns:minmax(0,1fr)}
  .name p{font-size:19px;margin:12px 0 16px}
  nav{font-size:17px;gap:0 16px}#lv button{font-size:17px}
@@ -159,6 +160,9 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <h2>Five things want you dead</h2>
   <p class="lead">Night lasts a little over three minutes. A campfire keeps most of them back for a while, but if you leave the door open they will walk straight in.</p>
   <div id="mobs"></div>
+  <div class="king"><img src="img/king.jpg" alt="The Drowned King, a crowned giant with a burning heart behind his ribs, leans over a castaway under a red sky" loading="lazy">
+   <div><h3>Then the sea turns red</h3><p>On night 3, every fourth night after that, and the night before you sail, three waves come ashore. The last is the Drowned King. Dodge his fist, break the chain on his wrist, climb his arm and strike his heart.</p></div>
+   <dl><dt>Fire arrows</dt><dd>6 arrows, 2 coal, 2 fibre</dd><dt>Ballista</dt><dd>16 wood, 6 stone, 8 fibre</dd><dt>Warning bell</dt><dd>6 wood, 3 copper, 2 fibre</dd></dl></div>
 </div></section>
 
 <section id="camp">
