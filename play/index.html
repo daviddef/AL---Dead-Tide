@@ -156,6 +156,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
   <h2 id="bagT">Backpack</h2><p id="bagP"></p>
   <div id="chestW"><h3>In the chest</h3><div id="chestG" class="slots"></div><h3>In your backpack</h3></div>
   <div id="packG" class="slots"></div>
+  <p id="bagD" hidden></p>
   <div class="row"><button class="go" id="bagUse">Use one</button><button class="go alt" id="bagDrop">Drop stack</button><button class="go alt" id="bagX">Close</button></div>
 </div></section>
 
@@ -255,7 +256,7 @@ const [detailTex, groundTex] = (() => {
 })();
 const BUMP = `vec3 bx=dFdx(-vViewPosition),by=dFdy(-vViewPosition),r1=cross(by,normal),r2=cross(normal,bx);float dt=dot(bx,r1);vec2 dh=vec2(dFdx(hgt),dFdy(hgt))*bmp;normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2));`;
 // Solid things: "tx" carries a surface position in texture units and the kind of surface.
-const WOOD = 1, STONE = 2, BARK = 3, METAL = 4, CLOTH = 5;
+const WOOD = 1, STONE = 2, BARK = 3, METAL = 4, CLOTH = 5, FLESH = 6, SHELL = 7;
 function surface(o = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = s => {
@@ -265,6 +266,10 @@ function surface(o = {}) {
       float kind=floor(vTx.z+.5),far=clamp(1.3-length(vViewPosition)*.022,0.,1.),hgt=.5,kk=0.,bmp=0.;vec4 pl=texture2D(uD,vTx.xy);vec3 bw=pow(abs(normalize(vOn)),vec3(4.));bw/=bw.x+bw.y+bw.z;
       float rk=texture2D(uD,vOp.zy*.37).a*bw.x+texture2D(uD,vOp.xz*.37).a*bw.y+texture2D(uD,vOp.xy*.37).a*bw.z;
       if(kind==1.){hgt=pl.r;kk=1.1;bmp=.012;}else if(kind==2.){hgt=rk;kk=1.5;bmp=.07;}else if(kind==3.){hgt=pl.g;kk=1.25;bmp=.05;}else if(kind==4.){hgt=rk;kk=.8;bmp=.008;}else if(kind==5.){hgt=pl.b;kk=.55;bmp=.006;}
+      else if(kind>=6.){vec3 q=vOp*(kind==6.?1.7:1.1);float f1=texture2D(uD,q.zy).a*bw.x+texture2D(uD,q.xz).a*bw.y+texture2D(uD,q.xy).a*bw.z,f2=texture2D(uD,q.zy*.6+.31).g*bw.x+texture2D(uD,q.xz*.6+.31).g*bw.y+texture2D(uD,q.xy*.6+.31).g*bw.z;
+        if(kind==6.){hgt=f1*.55+f2*.45;kk=.85;bmp=.028;diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.5,.44),smoothstep(.52,.74,f1)*.75);diffuseColor.rgb*=mix(vec3(.5,.42,.5),vec3(1.),smoothstep(.05,.3,f2));}
+        else{hgt=f1*.4+f2*.6;kk=1.25;bmp=.05;diffuseColor.rgb*=mix(vec3(1.25,.92,.75),vec3(.8,.9,1.),f1);}
+        float wet=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);diffuseColor.rgb+=wet*vec3(.13,.15,.15);}
       diffuseColor.rgb*=1.+(hgt-.52)*kk;bmp*=far;`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bmp>0.){' + BUMP + '}');
   }; return m;
 }
@@ -319,7 +324,7 @@ function mk(parts) {
     m.compose(V(...p), q.setFromEuler(e.set(...r)), V(...s)); b.applyMatrix4(m);
     if (soft !== true) { b.computeVertexNormals(); if (soft === 2 || g.userData.lumpy) smoothNormals(b); }
     c.set(col); P.push(...b.attributes.position.array); N.push(...b.attributes.normal.array);
-    for (let i = 0; i < b.attributes.position.count; i++) C.push(c.r, c.g, c.b);
+    if (g.userData.cols) C.push(...g.userData.cols); else for (let i = 0; i < b.attributes.position.count; i++) C.push(c.r, c.g, c.b);
   });
   const o = new THREE.BufferGeometry();
   o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -419,18 +424,31 @@ function rigFrom(o) {                          // o: geometry per limb plus pivo
   for (const [name, [ge, p, m, up]] of Object.entries(o)) { const l = r[name] = new THREE.Group(); l.position.set(...p); const x = mesh(ge, m); if (m) x.castShadow = false; l.add(x); (up ? r[up] : g).add(l); }
   return r;
 }
+function packGeo(big, w, thick) {               // worn on the back, with the straps over the shoulders and a toolbelt round the waist
+  const c = '#6e6242', c2 = '#5a5036', lea = '#4a3222', buckle = '#b9a466', k = big > 1 ? 1.16 : 1, z = thick ? .02 : 0, W = .15 * k, B = (x, y, d, col, p, r, kind = CLOTH) => [G.box(x, y, d), col, p, r, undefined, undefined, kind], soft = (p, q, col, kind = CLOTH) => blob(p, q, col, kind, 16, 12);
+  const o = [soft([0, .33 * k, .2 + z], [W * 1.05, .2 * k, .098 * k], c), soft([0, .2 * k, .205 + z], [W * 1.02, .12, .1 * k], c), B(W * 1.72, .3 * k, .13 * k, c, [0, .3 * k, .2 + z]), soft([0, .49 * k, .2 + z], [W * 1.02, .055, .105 * k], c2), B(W * 1.7, .13, .012, c2, [0, .43 * k, .283 * k + z], [.12, 0, 0]), soft([0, .23, .295 * k + z], [W * .66, .085, .045], c2),
+    ...[-1, 1].flatMap(s => [soft([s * W * 1.02, .24, .2 + z], [.045, .09, .065], c2), B(.02, .3 * k, .01, lea, [s * W * .5, .33 * k, .296 * k + z], [.05, 0, 0]), B(.028, .022, .014, buckle, [s * W * .5, .3, .304 * k + z], undefined, METAL)]),
+    [G.cyl(.062, .062, W * 2.5, 16), '#7d4a35', [0, .565 * k, .2 + z], [0, 0, 1.57], undefined, true, CLOTH], ...[-1, 1].flatMap(s => [[G.cyl(.036, .036, W * 2.53, 12), '#94614a', [0, .565 * k, .2 + z], [0, 0, 1.57], undefined, true, CLOTH], [G.cyl(.066, .066, .022, 16), lea, [s * W * .75, .565 * k, .2 + z], [0, 0, 1.57], undefined, true, CLOTH]]),
+    ...(big > 1 ? [[G.cyl(.05, .05, W * 2.2, 14), '#5f6b70', [0, .06, .2 + z], [0, 0, 1.57], undefined, true, CLOTH]] : []), ...[-1, 1].flatMap(s => chain([[s * .1 * w, .47, .12 + z], [s * .115 * w, .535, .02], [s * .118 * w, .5, -.075 - z], [s * .125 * w, .38, -.122 - z], [s * .145 * w, .24, -.085 - z], [s * .16 * w, .18, .03], [s * .13 * w, .17, .12 + z]], .0165, .0155, lea, CLOTH, 7)), B(.23 * w, .02, .012, lea, [0, .37, -.135 - z]), B(.035, .03, .016, buckle, [0, .37, -.14 - z], undefined, METAL)];
+  const R = .15 + z * .6, at = (a, d = 0) => [Math.sin(a) * (R + d) * 1.09 * w, .085, -Math.cos(a) * (R + d) * .84];
+  o.push([G.cyl(R, R, .052, 24), lea, [0, .085, 0], undefined, [1.09 * w, 1, .84], true, CLOTH], ...[-1, 1].map(s => [G.cyl(R + .002, R + .002, .006, 24), '#8a6a48', [0, .085 + s * .02, 0], undefined, [1.09 * w, 1, .84], true, CLOTH]), B(.062, .05, .02, buckle, at(0, .004), undefined, METAL), B(.036, .026, .024, lea, at(0, .004)));
+  for (const [a, x, y] of [[.62, .07, .085], [-.62, .07, .085], [1.25, .06, .1], [-1.3, .06, .075]]) { const p = at(a, .024); o.push(B(x, y, .045, '#5b3e2a', [p[0], .062, p[2]], [0, -a, 0]), B(x * 1.06, y * .42, .052, '#6b4a32', [p[0], .062 + y * .32, p[2]], [0, -a, 0]), blob([Math.sin(a) * (R + .052) * 1.09 * w, .07, -Math.cos(a) * (R + .052) * .84], [.007, .007, .007], buckle, METAL, 6, 5)); }
+  { const p = at(1.75, .025); o.push([G.cyl(.011, .012, .2, 7), '#8a5f37', [p[0], .02, p[2]], undefined, undefined, true, WOOD], [G.box(.035, .035, .1), '#6f767a', [p[0], .125, p[2]], [0, 0, 0], undefined, undefined, METAL]); }   // hammer in its loop
+  { const p = at(-1.85, .03); o.push(...[0, 1, 2].map(i => [new THREE.TorusGeometry(.05 - i * .003, .0085, 6, 16), i % 2 ? '#b09a6a' : '#a08a5c', [p[0] - i * .012 + .012, .035, p[2]], [0, 1.57, 0], [1, 1.25, 1], true, CLOTH])); }   // coil of rope
+  return mk(o);
+}
 function human(o) {
   const w = [.88, 1, 1.18][o.build], { skin, shirt, legs, hairC } = o, ink = '#1b1514', dark = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-  const S = (g, c, p, r, s, k = 0) => [g, c, p, r, s, true, k], HAIR = WOOD, lip = o.dead ? '#4a2f2c' : dark(skin, .62), shade = dark(skin, .82);
+  const S = (g, c, p, r, s, k = o.dead && c === skin ? FLESH : 0) => [g, c, p, r, s, true, k], HAIR = WOOD, lip = o.dead ? '#4a2f2c' : dark(skin, .62), shade = dark(skin, .82);
   const covered = o.hat === 1 || o.hat === 3, style = covered && (o.hair === 3 || o.hair === 4) ? 0 : o.hair;
-  const head = [S(G.ball(.115, 18, 14), skin, [0, .2, .005], undefined, [.93, 1.16, 1.07]), S(G.ball(.086, 14, 10), skin, [0, .125, -.028], undefined, [.95, .95, 1]), S(G.cyl(.052, .064, .16, 12), skin, [0, .02, .015]),
+  const head = o.dead ? [hide1([[[0, .215, .012], [.104, .118, .114], skin], [[-.045, .232, -.088], [.045, .232, -.088], .02, .02, skin], [[0, .16, -.06], [.062, .06, .05], skin], [[0, .19, -.105], [0, .165, -.122], .012, .016, skin], [[0, .045, -.07], [.042, .017, .032], skin], [[0, .0, .02], [0, .15, .03], .05, .05, skin], ...[-1, 1].flatMap(s => [[[s * .068, .172, -.062], [.026, .017, .03], skin], [[s * .083, .15, -.005], [s * .038, .05, -.07], .02, .02, skin], [[s * .041, .2, -.112], [.024, .019, .026], null], [[s * .078, .115, -.062], [.018, .03, .02], null], [[s * .007, .158, -.138], [.004, .006, .01], null], [[s * .02, -.02, -.03], [s * .034, .1, .02], .012, .014, skin]]), [[0, .1, -.105], [.03, .034, .035], null]], .0105, .022, .0012), blob([0, .1, -.065], [.036, .04, .02], '#120706', FLESH), ...[-1, 1].map(s => blob([s * .102, .185, .012], [.012, .032, .023], skin, FLESH, 8, 6))] : [S(G.ball(.115, 18, 14), skin, [0, .2, .005], undefined, [.93, 1.16, 1.07]), S(G.ball(.086, 14, 10), skin, [0, .125, -.028], undefined, [.95, .95, 1]), S(G.cyl(.052, .064, .16, 12), skin, [0, .02, .015]),
     S(G.cone(.021, .062, 8), skin, [0, .178, -.119], [.3, 0, 0], [1, 1, .9]), S(G.ball(.0195, 8, 6), skin, [0, .155, -.124], undefined, [1.15, .8, 1]), ...[-1, 1].map(s => S(G.ball(.026, 8, 6), skin, [s * .107, .185, .01], undefined, [.45, 1.25, .9]))];
   for (const s of [-1, 1]) {
-    head.push(S(G.ball(.024, 10, 8), shade, [s * .041, .209, -.093], undefined, [1.15, .75, .7]));
+    if (!o.dead) head.push(S(G.ball(.024, 10, 8), shade, [s * .041, .209, -.093], undefined, [1.15, .75, .7]));
     if (!o.dead) head.push(S(G.ball(.0165, 10, 8), '#f1ece6', [s * .041, .207, -.1025], undefined, [1.1, .72, .7]), S(G.ball(.0085, 8, 6), ['#4a2f1c', '#3f5a6b', '#4c5a34'][(o.hair + o.build) % 3], [s * .0405, .207, -.1105]), S(G.ball(.0048, 6, 5), ink, [s * .0402, .207, -.1165]), S(G.cap(.0055, .03), o.hair === 5 ? '#4a3527' : dark(hairC, .8), [s * .042, .235, -.1095], [0, s * .3, 1.57 - s * .12]));
   }
-  head.push(S(G.cap(.0075, .034), lip, [0, .118, -.108], [0, 0, 1.57], [1, 1, .8]), S(G.cap(.0078, .024), dark(skin, o.dead ? .5 : .74), [0, .108, -.106], [0, 0, 1.57], [1, 1, .8]));
-  if (o.dead) head.push(S(G.ball(.03, 8, 6), '#1a0c0a', [0, .108, -.098], undefined, [1, .9, .6]), ...[-2, -1, 0, 1, 2].map(i => [G.box(.007, .012, .006), '#b9ae8c', [i * .0095, .122, -.114]]), S(G.ball(.034, 8, 6), '#5b2620', [.055, .15, -.07], undefined, [.8, 1.1, .7], CLOTH), S(G.ball(.03, 8, 6), '#4c211c', [-.03, .27, -.085], undefined, [1.2, .7, .5], CLOTH));
+  if (!o.dead) head.push(S(G.cap(.0075, .034), lip, [0, .118, -.108], [0, 0, 1.57], [1, 1, .8]), S(G.cap(.0078, .024), dark(skin, o.dead ? .5 : .74), [0, .108, -.106], [0, 0, 1.57], [1, 1, .8]));
+  if (o.dead) head.push(...[-3, -2, -1, 0, 1, 2, 3].flatMap(i => [bone([i * .0085, .131, -.112 + Math.abs(i) * .002], [i * .0085, .113 - (i % 2) * .003, -.114 + Math.abs(i) * .002], .0045, .002, '#b3a680', STONE, 5), bone([i * .008, .056, -.104 + Math.abs(i) * .002], [i * .008, .071, -.107 + Math.abs(i) * .002], .0042, .002, '#a39670', STONE, 5)]), blob([.05 - (o.rot % 2) * .1, .285, -.045], [.045, .032, .045], '#b9ad8e', STONE), ...kelp([[.09, .29, .03, .3, 1], [-.08, .3, .05, .34, 2], [-.1, .25, .0, .22, 3]]), ...barnacles([[.075 - (o.rot % 2) * .15, .27, .02, .02, 0, .4], [.09 - (o.rot % 2) * .18, .25, .04, .015, 0, .7]]), S(G.ball(.034, 8, 6), '#5b2620', [.055, .15, -.07], undefined, [.8, 1.1, .7], CLOTH), S(G.ball(.03, 8, 6), '#4c211c', [-.03, .27, -.085], undefined, [1.2, .7, .5], CLOTH));
   if (style < 5) {
     if (style !== 4) head.push(S(G.ball(.124, 16, 9, Math.PI * .5), hairC, [0, .216, .014], [.34, 0, 0], [.98, 1.14, 1.08], HAIR), ...[-1, 1].map(s => S(G.ball(.05, 8, 6), hairC, [s * .075, .19, .055], undefined, [.8, 1.1, 1.1], HAIR)));
     if (style === 0) for (let i = 0; i < 5; i++) head.push(S(G.cap(.021, .05), hairC, [-.055 + i * .027, .302 - Math.abs(i - 2) * .006, -.066], [1.15, 0, .5 - i * .2], undefined, HAIR));
@@ -444,37 +462,84 @@ function human(o) {
   if (o.hat === 2) head.push(S(G.ball(.132, 16, 8, Math.PI * .5), '#a63a2c', [0, .228, .01], [.14, 0, 0], [.97, 1.02, 1.05], CLOTH), S(G.cap(.013, .09), '#a63a2c', [.035, .17, .145], [.3, 0, .35], undefined, CLOTH), S(G.cap(.013, .07), '#8d3024', [-.015, .175, .145], [.3, 0, -.2], undefined, CLOTH));
   if (o.hat === 3) head.push(S(G.ball(.132, 16, 8, Math.PI * .5), '#3a5d78', [0, .228, .006], [.05, 0, 0], [.97, 1.06, 1.05], CLOTH), S(G.cyl(.09, .09, .012, 16), '#2f4d64', [0, .24, -.115], [.14, 0, 0], [1, 1, 1.05], CLOTH));
   const torso = [S(G.cap(.145, .17), shirt, [0, .38, 0], undefined, [1.16 * w, 1, .74], CLOTH), S(G.cap(.128, .16), shirt, [0, .2, 0], undefined, [1.08 * w, 1, .76], CLOTH), S(G.cap(.132, .05), legs, [0, .03, 0], undefined, [1.1 * w, 1, .8], CLOTH), S(G.cyl(.142, .142, .036, 18), '#3a2b20', [0, .1, 0], undefined, [1.07 * w, 1, .79], CLOTH), [G.box(.045, .034, .014), '#a8a294', [0, .1, -.113]], S(G.cyl(.066, .082, .045, 14), dark(shirt, .8), [0, .535, .01], undefined, undefined, CLOTH), ...[-1, 1].map(s => S(G.ball(.075, 10, 8), shirt, [s * .175 * w, .46, 0], undefined, [1, .85, .9], CLOTH)), ...[.44, .36, .28].map(y => S(G.ball(.0075, 6, 4), dark(shirt, .55), [0, y, -.112 + (y - .36) * .03]))];
-  if (o.dead) torso.push(S(G.ball(.07, 10, 7), '#4a1c18', [.06, .36, -.075], undefined, [1, 1.3, .55], CLOTH), S(G.ball(.055, 8, 6), '#5a2a22', [-.1 * w, .2, -.07], undefined, [1, 1.4, .5], CLOTH));
+  if (o.dead) torso.push(blob([-.075 * w, .33, -.085], [.075, .12, .05], '#1d0b0a', FLESH), ...[0, 1, 2, 3].flatMap(i => chain([[-.005, .42 - i * .05, -.118], [-.08 * w, .4 - i * .05, -.138], [-.15 * w, .425 - i * .05, -.085]], .0095, .007, '#bdb092', STONE, 6)), ...[0, 1, 2, 3, 4, 5].map(i => blob([0, .5 - i * .07, .112], [.02, .024, .02], skin, FLESH, 8, 6)), ...Array.from({ length: 10 }, (_, i) => { const q = i / 10 * 6.283; return [G.box(.075, .13 + (i * .37 % 1) * .12, .008), i % 2 ? shirt : dark(shirt, .75), [Math.cos(q) * .15 * w, .04 - (i % 3) * .015, Math.sin(q) * .112], [Math.sin(q) * -.16, -q + 1.57, (i % 3 - 1) * .1], undefined, undefined, CLOTH]; }), ...kelp([[.14 * w, .5, -.07, .42, 1], [.1 * w, .51, -.09, .3, 2], [-.15 * w, .5, .06, .4, 3]]), ...barnacles([[.17 * w, .5, .03, .028, 0, -.6], [.2 * w, .47, .01, .02, 0, -1], [.15 * w, .52, .0, .018, 0, -.4]]), S(G.ball(.05, 10, 7), '#2f1512', [.075, .42, -.07], [0, 0, .5], [.5, 1.5, .85], CLOTH), S(G.ball(.05, 8, 6), '#3a1a15', [.03 * w, .22, -.062], [0, 0, -.6], [.45, 1.4, .85], CLOTH));
   if (o.vest === 2) torso.push(S(G.cap(.152, .15), '#a8653a', [0, .37, 0], undefined, [1.2 * w, 1, .86], METAL), S(G.cap(.137, .1), '#985a33', [0, .22, 0], undefined, [1.12 * w, 1, .86], METAL), ...[-1, 1].map(s => S(G.ball(.088, 12, 8), '#b8753f', [s * .19 * w, .475, 0], undefined, [1, .8, 1], METAL)));
   else if (o.vest) torso.push(S(G.cap(.151, .16), '#6b4a30', [0, .37, 0], undefined, [1.19 * w, 1, .82], CLOTH), S(G.cap(.136, .12), '#6b4a30', [0, .22, 0], undefined, [1.11 * w, 1, .82], CLOTH), ...[-1, 1].map(s => S(G.cap(.012, .28), '#a58a62', [s * .06 * w, .32, -.124], undefined, undefined, CLOTH)));
+  const deadArm = () => mk([hide1([[[0, 0, 0], [0, -.25, 0], .044 * w, .03 * w, skin], [[0, -.11, -.02], [.026 * w, .07, .022], skin], [[0, -.12, .02], [.024 * w, .07, .022], skin]], .014, .03, .0015), ...Array.from({ length: 5 }, (_, i) => [G.box(.05, .1 + (i % 3) * .04, .008), i % 2 ? shirt : dark(shirt, .75), [Math.cos(i * 1.257) * .052 * w, -.06, Math.sin(i * 1.257) * .052], [0, -i * 1.257 + 1.57, .1], undefined, undefined, CLOTH]), blob([0, 0, 0], [.06 * w, .055, .058], shirt, CLOTH)]);
   const arm = () => mk([S(G.cap(.05, .13), shirt, [0, -.08, 0], undefined, [w, 1, w], CLOTH), S(G.cyl(.056, .054, .02, 12), dark(shirt, .8), [0, -.165, 0], undefined, [w, 1, w], CLOTH), S(G.cap(.039, .14), skin, [0, -.18, 0], undefined, [w, 1, w])]);
+  const deadFore = s => mk([blob([0, 0, 0], [.036 * w, .04, .036 * w], skin), blob([0, -.09, 0], [.034 * w, .1, .034 * w], skin), ...(s > 0 ? [blob([.008, -.17, -.012], [.026, .05, .024], '#4a1c18'), bone([.012, -.12, -.02], [.008, -.24, -.016], .011, .012, '#bdb092', STONE, 7)] : []), bone([0, -.1, .004], [0, -.25, 0], .027, .02, skin), blob([0, -.275, -.004], [.02, .04, .036], skin), ...[0, 1, 2, 3].flatMap(i => [...chain([[0, -.3, -.028 + i * .018], [s * -.006, -.34, -.042 + i * .026], [s * -.026, -.372, -.044 + i * .028]], .0085, .006, skin, FLESH, 6), bone([s * -.026, -.37, -.044 + i * .028], [s * -.046, -.392, -.045 + i * .028], .0062, .001, '#3a3226', STONE, 5)]), ...chain([[s * -.01, -.26, -.036], [s * -.024, -.3, -.064]], .01, .006, skin, FLESH, 6)]);
   const fore = s => mk([S(G.ball(.04, 10, 8), skin, [0, 0, 0], undefined, [w, 1, w]), S(G.cyl(.04, .029, .24, 12), skin, [0, -.12, 0], undefined, [w, 1, w]), S(G.ball(.036, 10, 8), skin, [0, -.265, -.004], undefined, [.62, 1.15, 1.05]), ...[0, 1, 2, 3].map(i => S(G.cap(.0085, .038), skin, [0, -.312 + Math.abs(i - 1.4) * .006, -.026 + i * .017], [.2, 0, s * .12])), S(G.cap(.0095, .03), skin, [-s * .012, -.27, -.044], [.7, 0, 0])]);
   const thigh = () => mk([S(G.cyl(.088, .07, .37, 14), legs, [0, -.2, 0], undefined, [w, 1, w], CLOTH), S(G.ball(.09, 12, 9), legs, [0, -.02, 0], undefined, [w, 1, w], CLOTH)]), shin = () => mk([S(G.ball(.071, 12, 9), legs, [0, 0, 0], undefined, [w, 1, w], CLOTH), S(G.cyl(.069, .057, .3, 14), legs, [0, -.16, 0], undefined, [w, 1, w], CLOTH), S(G.cyl(.058, .061, .04, 14), dark(legs, .88), [0, -.318, 0], undefined, [w, 1, w], CLOTH), S(G.cap(.046, .11), '#46362a', [0, -.385, -.05], [1.57, 0, 0], [1, 1, .85], CLOTH), S(G.cyl(.05, .05, .08, 10), '#46362a', [0, -.345, .005], undefined, undefined, CLOTH), [G.box(.092, .022, .215), '#1f1a17', [0, -.425, -.05]]]);
-  const x = .215 * (w * .6 + .42), geos = { torso: [mk(torso), [0, .82, 0]], head: [mk(head), [0, 1.36, 0]], armL: [arm(), [-x, 1.29, 0]], armR: [arm(), [x, 1.29, 0]], foreL: [fore(-1), [0, -.25, 0], undefined, 'armL'], foreR: [fore(1), [0, -.25, 0], undefined, 'armR'], legL: [thigh(), [-.083 * w, .82, 0]], legR: [thigh(), [.083 * w, .82, 0]], shinL: [shin(), [0, -.385, 0], undefined, 'legL'], shinR: [shin(), [0, -.385, 0], undefined, 'legR'] };
-  if (o.dead) geos.eyes = [mk([-1, 1].map(s => [G.ball(.0135, 8, 6), '#fff', [s * .041, .207, -.105]])), [0, 1.36, 0], glow(o.eyes)];
+  const deadShin = () => mk([blob([0, 0, -.005], [.052 * w, .056, .056], skin), blob([0, -.13, .014], [.046 * w, .12, .05], skin), bone([0, -.1, -.01], [0, -.35, 0], .036, .03, skin), blob([0, -.395, -.05], [.04, .032, .1], skin), ...[-.026, -.009, .009, .026].map(x => blob([x, -.41, -.145], [.0095, .012, .02], skin, FLESH, 6, 5)), ...Array.from({ length: 6 }, (_, i) => [G.box(.062, .1 + (i % 3) * .05, .008), i % 2 ? legs : dark(legs, .7), [Math.cos(i * 1.047) * .06 * w, -.06, Math.sin(i * 1.047) * .062], [0, -i * 1.047 + 1.57, .06], undefined, undefined, CLOTH])]);
+  const x = .215 * (w * .6 + .42), geos = { torso: [mk(torso), [0, .82, 0]], head: [mk(head), [0, 1.36, 0]], armL: [arm(), [-x, 1.29, 0]], armR: [o.dead ? deadArm() : arm(), [x, 1.29, 0]], foreL: [(o.dead ? deadFore : fore)(-1), [0, -.25, 0], undefined, 'armL'], foreR: [(o.dead ? deadFore : fore)(1), [0, -.25, 0], undefined, 'armR'], legL: [thigh(), [-.083 * w, .82, 0]], legR: [thigh(), [.083 * w, .82, 0]], shinL: [shin(), [0, -.385, 0], undefined, 'legL'], shinR: [o.dead ? deadShin() : shin(), [0, -.385, 0], undefined, 'legR'] };
+  if (o.pack) geos.pack = [packGeo(o.pack, w, !!o.vest), [0, 0, 0], undefined, 'torso'];
+  if (o.dead) geos.eyes = [mk([-1, 1].map(s => [G.ball(.0115, 8, 6), '#fff', [s * .041, .2, -.092]])), [0, 1.36, 0], glow(o.eyes)];
   return geos;
 }
-const lookHuman = (l, vest) => human({ build: l.build, hair: l.hair, beard: l.beard, hat: l.hat, vest, skin: LOOKS.skin.sw[l.skin], hairC: LOOKS.hairC.sw[l.hairC], shirt: LOOKS.shirt.sw[l.shirt], legs: LOOKS.legs.sw[l.legs] });
-const zombieGeos = [['#8b9180', '#4c5458', '#33383d', 0, 0], ['#99998a', '#6b4238', '#3e3830', 1, 0], ['#7d8a7c', '#8f8872', '#2f363d', 5, 2], ['#93957a', '#37485a', '#4a4032', 3, 0], ['#868f8a', '#7a6038', '#2b2e33', 0, 2]]
-  .map(([skin, shirt, legs, hair, beard], i) => human({ dead: true, build: i % 3, skin, shirt, legs, hair, beard, hat: i === 2 ? 2 : 0, hairC: '#2a2a26', eyes: '#eee9b0' }));
+const lookHuman = (l, vest, pack) => human({ pack, build: l.build, hair: l.hair, beard: l.beard, hat: l.hat, vest, skin: LOOKS.skin.sw[l.skin], hairC: LOOKS.hairC.sw[l.hairC], shirt: LOOKS.shirt.sw[l.shirt], legs: LOOKS.legs.sw[l.legs] });
+// Monsters are built from overlapping rounded shapes that share one flesh texture, so muscle, bone and shell read as one body.
+const bone = (a, b, r0, r1, col, kind = FLESH, n = 8) => {  // a tapered limb from a to b
+  const d = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
+  return [G.cyl(r1, r0, l, n), col, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [e.x, e.y, e.z], undefined, true, kind];
+};
+const blob = (p, s, col, kind = FLESH, w = 14, h = 10) => [G.ball(1, w, h), col, p, undefined, s, true, kind];
+const chain = (pts, r0, r1, col, kind = FLESH, n = 8) => pts.slice(1).flatMap((p, i) => { const k = pts.length - 1, a = lerp(r0, r1, i / k), b = lerp(r0, r1, (i + 1) / k); return [bone(pts[i], p, a, b, col, kind, n), ...(i < k - 1 ? [blob(p, [b, b, b], col, kind, n, 6)] : [])]; });
+// One continuous skin over a set of ellipsoids [centre, radii, colour] and limbs [from, to, radius, radius, colour],
+// melted together where they meet. An entry whose colour is null is carved out instead.
+function skinOver(prims, cell, melt, rough = 0) {
+  const c = new THREE.Color(), list = prims.map(p => { const cap = Array.isArray(p[1]) && typeof p[2] === 'number', col = cap ? p[4] : p[2]; return { cap, a: p[0], b: p[1], r0: p[2], r1: p[3], cut: col === null, col: col ? c.set(col).toArray() : null }; }), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const p of list) if (!p.cut) for (let i = 0; i < 3; i++) { const e = p.cap ? Math.max(p.r0, p.r1) : p.b[i]; lo[i] = Math.min(lo[i], p.a[i] - e, p.cap ? p.b[i] - e : 1e9); hi[i] = Math.max(hi[i], p.a[i] + e, p.cap ? p.b[i] + e : -1e9); }
+  const one = (p, x, y, z) => { const u = x - p.a[0], v = y - p.a[1], w = z - p.a[2]; if (p.cap) { const X = p.b[0] - p.a[0], Y = p.b[1] - p.a[1], Z = p.b[2] - p.a[2], t = clamp((u * X + v * Y + w * Z) / (X * X + Y * Y + Z * Z), 0, 1); return Math.hypot(u - X * t, v - Y * t, w - Z * t) - lerp(p.r0, p.r1, t); } const [A, B, C] = p.b, k0 = Math.hypot(u / A, v / B, w / C), k1 = Math.hypot(u / (A * A), v / (B * B), w / (C * C)); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(A, B, C); };
+  const F = (x, y, z) => { let d = 1e9; for (const p of list) if (!p.cut) { const e = one(p, x, y, z), h = Math.max(melt - Math.abs(d - e), 0) / melt; d = Math.min(d, e) - h * h * melt * .25; } if (rough) d += (Math.sin(x * 23 + y * 9) * Math.sin(y * 19 + z * 14) + Math.sin(z * 31 + x * 17 + y * 5) * .5) * rough; for (const p of list) if (p.cut) { const e = -one(p, x, y, z), m = melt * .4, h = Math.max(m - Math.abs(d - e), 0) / m; d = Math.max(d, e) + h * h * m * .25; } return d; };
+  const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 5), O = lo.map(l => l - cell * 2), [nx, ny, nz] = n, at = (i, j, k) => (k * ny + j) * nx + i, D = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), P = [], out = [], nor = [], cols = [];
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[at(i, j, k)] = F(O[0] + i * cell, O[1] + j * cell, O[2] + k * cell);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {   // one vertex in every cell that the surface crosses
+    let x = 0, y = 0, z = 0, m = 0; for (let q = 0; q < 12; q++) { const ax = q >> 2, u = q & 1, v = q >> 1 & 1, a = [0, 0, 0]; a[(ax + 1) % 3] = u; a[(ax + 2) % 3] = v; const b = [...a]; b[ax] = 1; const da = D[at(i + a[0], j + a[1], k + a[2])], db = D[at(i + b[0], j + b[1], k + b[2])]; if (da < 0 === db < 0) continue; const t = da / (da - db); a[ax] = t; x += a[0]; y += a[1]; z += a[2]; m++; }
+    if (m) { id[at(i, j, k)] = P.length; P.push([O[0] + (i + x / m) * cell, O[1] + (j + y / m) * cell, O[2] + (k + z / m) * cell]); }
+  }
+  const N = P.map(([x, y, z]) => { const e = cell * .4, v = V(F(x + e, y, z) - F(x - e, y, z), F(x, y + e, z) - F(x, y - e, z), F(x, y, z + e) - F(x, y, z - e)).normalize(); return [v.x, v.y, v.z]; });
+  const K = P.map(([x, y, z]) => { let w = 0, o = [0, 0, 0], dk = 1; for (const p of list) { const e = one(p, x, y, z); if (p.cut) dk = Math.min(dk, clamp(e / (melt * .5) + .25, .12, 1)); else { const g = Math.exp(-Math.max(0, e) / (melt * .3)); w += g; for (let i = 0; i < 3; i++) o[i] += p.col[i] * g; } } return o.map(v => v / (w || 1) * dk); });
+  const put = q => { out.push(...P[q]); nor.push(...N[q]); cols.push(...K[q]); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) for (let ax = 0; ax < 3; ax++) { const a = [i, j, k], b = [i, j, k]; b[ax]++; const s0 = D[at(...a)] < 0; if (s0 === D[at(...b)] < 0) continue; const e1 = (ax + 1) % 3, e2 = (ax + 2) % 3, c4 = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const q = [i, j, k]; q[e1] -= u; q[e2] -= v; return id[at(...q)]; }); if (c4.some(q => q < 0)) continue; for (const q of s0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) put(c4[q]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.userData.cols = cols; return g;
+}
+const hide1 = (prims, cell, melt, rough, kind = FLESH) => [skinOver(prims, cell, melt, rough), '#fff', [0, 0, 0], undefined, undefined, true, kind];
+const barnacles = (list, col = '#a39c8c') => list.map(([x, y, z, s, rx = 0, rz = 0]) => [G.cyl(s * .45, s, s * 1.1, 7), col, [x, y, z], [rx, 0, rz], undefined, true, STONE]);
+const kelp = (list) => list.flatMap(([x, y, z, l, a = 0, c = '#3c4a2a']) => chain([[x, y, z], [x + Math.sin(a) * .03, y - l * .35, z + .015], [x - Math.sin(a) * .02, y - l * .7, z - .01], [x + Math.sin(a) * .04, y - l, z]], .012, .005, c, CLOTH, 4));
+const zombieGeos = [['#7f8676', '#4c5458', '#33383d', 0, 0], ['#8f8f80', '#6b4238', '#3e3830', 1, 0], ['#6f7d70', '#8f8872', '#2f363d', 5, 2], ['#888a6e', '#37485a', '#4a4032', 3, 0], ['#7a8580', '#7a6038', '#2b2e33', 0, 2]]
+  .map(([skin, shirt, legs, hair, beard], i) => human({ dead: true, rot: i, build: i % 3, skin, shirt, legs, hair, beard, hat: i === 2 ? 2 : 0, hairC: '#1f211d', eyes: '#cfd3b4' }));
 function crawlerGeos() {
-  const c = '#4d4048', d = '#33292f', o = {
-    torso: [mk([[lumpy(G.ico(.55, 1), .2, 2), c, [0, 0, 0], undefined, [1.15, .55, 1]], ...[[0, .3, .1], [.28, .24, .2], [-.28, .24, .2], [0, .25, .4]].map(p => [G.cone(.1, .36, 5), '#a8988c', p, [.5, 0, -p[0]]]), [G.box(.3, .08, .1), '#e9dcc0', [0, -.1, -.52]]]), [0, .55, 0]],
-    eyes: [mk([-1, 1].map(s => [G.ball(.07, 7, 5), '#fff', [s * .2, .12, -.5]])), [0, .55, 0], glow('#ff4d3a')]
+  const c = '#4a3a3c', d = '#2e2427', e = '#6d4f4a', horn = '#a08d78', o = {
+    torso: [mk([hide1([[[0, .04, .12], [.58, .25, .54], c], [[0, .14, .2], [.36, .27, .4], '#5d4643'], [[0, .02, -.36], [.3, .18, .22], c], ...[-1, 1].flatMap(s => [[[s * .22, .2, -.1], [s * .34, .16, .5], .1, .07, '#5d4643'], [[s * .1, .16, -.5], [.09, .07, .1], c]]), [[0, -.16, .1], [.44, .12, .44], '#7a6558'], ...[-.02, .2, .42].map(z => [[-.6, .33, z], [.6, .33, z], .035, .035, null]), [[0, -.06, -.58], [.13, .08, .12], null]], .045, .08, .008, SHELL),
+      ...[-.32, -.16, 0, .16, .32].map((x, i) => bone([x, .3 - Math.abs(x) * .35, .12 + Math.abs(x) * .2], [x * 1.35, .5 - Math.abs(x) * .4 + (i % 2) * .05, .26], .055, .006, horn, STONE, 6)), ...[.45, .6].flatMap(z => [-.2, .2].map(x => bone([x, .18, z - .06], [x * 1.3, .3, z + .12], .045, .005, horn, STONE, 6))),
+      ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return bone([Math.cos(a) * .55, -.02, .1 + Math.sin(a) * .53], [Math.cos(a) * .7, -.05, .1 + Math.sin(a) * .67], .04, .006, d, SHELL, 5); }),
+      blob([0, -.07, -.52], [.17, .11, .1], '#1a0a09', FLESH), ...[-1, 1].flatMap(s => [...chain([[s * .16, -.05, -.48], [s * .2, -.12, -.64], [s * .05, -.16, -.72]], .05, .012, e, SHELL, 6), ...[0, 1, 2].map(i => bone([s * (.03 + i * .045), .0, -.58], [s * (.03 + i * .04), -.09, -.62], .014, .002, '#d5c8a6', STONE, 5)), ...chain([[s * .13, .1, -.5], [s * .17, .25, -.56]], .035, .026, c, SHELL, 6), blob([s * .17, .28, -.57], [.058, .058, .058], '#1b1013', FLESH, 10, 8)]),
+      ...barnacles([[.3, .27, .3, .06, .3, -.5], [.22, .33, .36, .04, .3, -.3], [-.38, .22, .1, .055, 0, .7], [-.3, .28, .34, .045, .4, .4], [.42, .18, -.02, .04, 0, -.9]])]), [0, .55, 0]],
+    eyes: [mk([-1, 1].flatMap(s => [[G.ball(.026, 8, 6), '#fff', [s * .175, .29, -.612]], [G.ball(.016, 6, 5), '#fff', [s * .07, .1, -.6]], [G.ball(.013, 6, 5), '#fff', [s * .115, .075, -.585]]])), [0, .55, 0], glow('#d8542f')]
   };
-  for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, z = (Math.floor(i / 2) - 1) * .36; o['l' + i] = [mk([[G.cyl(.05, .07, .55, 5), d, [s * .24, .1, 0], [0, 0, s * -1]], [G.cyl(.015, .05, .7, 5), c, [s * .55, -.12, 0], [0, 0, s * .35]]]), [s * .42, .5, z]]; }
-  for (const s of [-1, 1]) o['c' + (s > 0 ? 1 : 0)] = [mk([[G.cyl(.06, .08, .45, 5), d, [0, 0, -.2], [1.57, 0, 0]], [G.cone(.14, .5, 5), '#6b4c4a', [.05, .04, -.58], [-1.57, 0, 0]], [G.cone(.09, .4, 5), '#6b4c4a', [-.1, -.03, -.55], [-1.57, .2, 0]]]), [s * .45, .5, -.4]];
+  for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, z = (Math.floor(i / 2) - 1) * .36, k = (Math.floor(i / 2) - 1) * .22; o['l' + i] = [mk([blob([0, 0, 0], [.09, .08, .09], d, SHELL, 8, 6), ...chain([[0, 0, 0], [s * .36, .32, k * .6], [s * .62, .02, k], [s * .74, -.5, k * 1.3]], .078, .012, c, SHELL, 7), bone([s * .36, .32, k * .6], [s * .42, .46, k * .6], .03, .003, horn, STONE, 5), bone([s * .58, .08, k], [s * .7, .14, k], .02, .003, horn, STONE, 5)]), [s * .42, .5, z]]; }
+  for (const s of [-1, 1]) o['c' + (s > 0 ? 1 : 0)] = [mk([...chain([[0, 0, 0], [s * .18, .06, -.2], [s * .08, .02, -.42]], .085, .07, c, SHELL), blob([s * .06, .02, -.55], [.13, .1, .2], e, SHELL), ...chain([[s * .12, .03, -.66], [s * .16, .04, -.84], [s * .03, .03, -1.0]], .07, .008, e, SHELL, 7), ...chain([[s * -.02, 0, -.66], [s * -.09, 0, -.8], [s * -.02, .01, -.96]], .05, .006, d, SHELL, 7), ...[0, 1, 2].map(i => bone([s * (.13 - i * .01), .03, -.72 - i * .07], [s * .07, .03, -.73 - i * .07], .018, .002, horn, STONE, 5))]), [s * .45, .5, -.4]];
   return o;
 }
 const crawlerG = crawlerGeos();
 const bruteG = (() => {
-  const a = '#5a5f52', b = '#43473d', h = '#b8ab88', arm = mk([[lumpy(G.ico(.34, 1), .2, 3), a, [0, 0, 0]], [G.cyl(.2, .24, .8, 7), a, [0, -.45, 0]], [G.cyl(.3, .2, .75, 7), b, [0, -1.1, -.06]], ...[-.14, 0, .14].map(x => [G.cone(.07, .3, 5), h, [x, -1.55, -.16], [3.4, 0, 0]])]);
-  const leg = mk([[G.cyl(.27, .22, .6, 7), b, [0, -.25, 0]], [G.box(.42, .3, .6), b, [0, -.68, -.08]]]);
+  const a = '#565a4c', b = '#454a3e', p = '#6d6a58', dk = '#1b100d', h = '#b3a587', c = '#33372e', rag = '#3f3528', bn = STONE;
+  const arm = s => mk([hide1([[[0, .02, 0], [.29, .3, .28], a], [[0, -.05, 0], [s * .02, -.62, .03], .2, .13, a], [[s * -.05, -.34, -.1], [.12, .22, .11], p], [[s * .06, -.4, .1], [.11, .22, .1], a], [[s * .02, -.66, .03], [0, -1.36, -.05], .16, .115, b], [[s * .07, -.9, .03], [.13, .24, .13], a], [[s * -.06, -.88, -.07], [.11, .22, .1], p], [[0, -1.46, -.07], [.19, .15, .1], b], ...[-.14, -.045, .05, .14].flatMap(x => [[[x, -1.54, -.08], [x * 1.15, -1.7, -.15], .058, .046, b], [[x * 1.15, -1.7, -.15], [x * 1.1, -1.81, -.1], .046, .034, b]]), [[s * -.15, -1.42, -.1], [s * -.23, -1.57, -.25], .065, .042, b]], .042, .11, .006),
+    ...[-.14, -.045, .05, .14].map(x => bone([x * 1.1, -1.79, -.1], [x, -1.95, -.2], .03, .003, h, bn, 6)), bone([s * -.22, -1.55, -.23], [s * -.19, -1.7, -.33], .032, .003, h, bn, 6),
+    ...[0, 1, 2].map(i => bone([s * .2, .1 - i * .17, .1], [s * (.42 - i * .05), .24 - i * .17, .2], .05, .004, h, bn, 6)), ...barnacles([[s * .2, -.95, .1, .06, 0, s * -1.2], [s * .22, -.8, .06, .045, 0, s * -1.3], [s * .19, -1.1, .13, .04, .5, s * -1]]), ...(s > 0 ? [[G.cyl(.21, .19, .1, 14), '#4a4035', [0, -1.18, -.03], [.1, 0, .06], undefined, true, METAL], ...[0, 1, 2, 3].map(i => [new THREE.TorusGeometry(.05, .014, 5, 9), '#4a4035', [.02, -1.3 - i * .085, .13 + i * .01], [0, i % 2 * 1.57, 0], undefined, true, METAL])] : [])]);
+  const leg = s => mk([hide1([[[0, .02, 0], [0, -.4, -.05], .25, .14, b], [[s * .06, -.14, -.1], [.17, .24, .15], a], [[0, -.4, -.06], [.13, .12, .14], a], [[0, -.42, 0], [0, -.72, .02], .13, .11, b], [[0, -.55, .08], [.12, .16, .1], a], [[0, -.76, -.1], [.19, .075, .28], b], ...[-.13, 0, .13].map(x => [[x * .8, -.76, -.28], [x * 1.1, -.785, -.44], .065, .048, b])], .045, .1, .005), ...[-.13, 0, .13].map(x => bone([x * 1.1, -.78, -.46], [x * 1.15, -.83, -.6], .034, .004, h, bn, 6)), ...[0, 1, 2, 3, 4].map(i => { const q = i * 1.25; return [G.box(.13, .34 + (i % 3) * .09, .018), rag, [Math.cos(q) * .27, -.3, Math.sin(q) * .29], [Math.sin(q) * -.1, -q + 1.57, .08], undefined, undefined, CLOTH]; })]);
+  const horn = s => chain([[s * .24, .16, .02], [s * .44, .26, .06], [s * .56, .44, -.04], [s * .54, .62, -.2]], .085, .008, h, bn, 9);
   return {
-    torso: [mk([[lumpy(G.ico(.85, 1), .2, 1), a, [0, .75, .05], [.3, 0, 0], [1.15, 1, .85]], [lumpy(G.ico(.6, 1), .15, 6), b, [0, .15, 0]], ...[.2, .6, 1].map((y, i) => [G.cone(.16, .5, 5), h, [0, .55 + y * .75, .62 - y * .15], [1 - y * .4, 0, 0]])]), [0, .85, 0]],
-    head: [mk([[lumpy(G.ico(.36, 1), .15, 4), a, [0, 0, 0], undefined, [1, .9, 1]], [G.box(.44, .16, .26), b, [0, -.2, -.18]], ...[-1, 1].flatMap(s => [[G.cone(.1, .55, 6), h, [s * .34, .26, 0], [0, 0, s * -.8]], [G.cone(.04, .17, 5), h, [s * .14, -.08, -.3]]])]), [0, 1.95, -.62]],
-    eyes: [mk([-1, 1].map(s => [G.ball(.06, 7, 5), '#fff', [s * .15, .07, -.32]])), [0, 1.95, -.62], glow('#ff8a1f')],
-    armL: [arm, [-.95, 1.85, -.1]], armR: [arm, [.95, 1.85, -.1]], legL: [leg, [-.36, .84, 0]], legR: [leg, [.36, .84, 0]]
+    torso: [mk([hide1([[[0, .05, .02], [.42, .27, .33], b], [[0, .36, -.05], [.44, .36, .37], a], [[0, .26, -.24], [.3, .24, .2], p], [[0, .9, .04], [.64, .42, .4], a], ...[-1, 1].flatMap(s => [[[s * .27, .9, -.29], [.3, .21, .14], p], [[s * .2, 1.24, .14], [s * .82, 1.12, -.02], .26, .2, a], [[s * .5, .66, .06], [.17, .4, .24], a], [[s * .14, 1.2, .1], [s * .1, 1.18, -.42], .2, .17, a], ...[0, 1, 2].map(i => [[s * .12, .5 - i * .16, -.38 + i * .02], [.1, .065, .06], p])]), [[0, 1.2, .3], [.44, .3, .28], b], [[.36, .6, -.36], [.19, .2, .17], null]], .052, .17, .009),
+      ...[0, 1, 2, 3, 4, 5].map(i => bone([0, 1.42 - i * .24, .5 + Math.sin(i * .7) * .07], [(i % 2 - .5) * .1, 1.68 - i * .27, .82 - i * .03], .085 - i * .006, .006, h, bn, 7)),
+      blob([.36, .6, -.2], [.2, .22, .12], dk), ...[0, 1, 2, 3].map(i => chain([[.17, .76 - i * .1, -.37], [.36, .73 - i * .1, -.42], [.54, .77 - i * .1, -.27]], .026, .02, '#c8bb9c', bn, 6)).flat(),
+      ...barnacles([[-.5, 1.32, .22, .08, 0, .5], [-.38, 1.4, .3, .06, .3, .3], [-.6, 1.2, .3, .055, .3, .9], [.55, 1.3, .3, .075, .4, -.5], [.44, 1.41, .22, .05, 0, -.3], [-.62, .7, .22, .06, 0, 1.2]]),
+      ...Array.from({ length: 11 }, (_, i) => { const q = i / 11 * 6.283; return [G.box(.24, .4 + (i % 3) * .12, .02), i % 2 ? rag : '#4c4132', [Math.cos(q) * .49, -.12 - (i % 3) * .05, Math.sin(q) * .4], [Math.sin(q) * -.12, -q + 1.57, 0], undefined, undefined, CLOTH]; }), [new THREE.TorusGeometry(.5, .045, 6, 24), '#75664a', [0, .1, 0], [1.57, 0, 0], [1, .82, 1], true, CLOTH],
+      ...kelp([[-.55, 1.28, -.2, .8, 1], [-.44, 1.3, -.28, .6, 2], [.62, 1.2, -.2, .7, 3], [.2, 1.36, .56, .7, 1], [-.25, 1.3, .58, .8, 2]])]), [0, .85, 0]],
+    head: [mk([hide1([[[0, .07, .02], [.26, .25, .28], a], [[-.17, .14, -.24], [.17, .14, -.24], .065, .065, b], [[0, .02, -.24], [.13, .13, .13], a], [[0, .0, -.31], [.06, .07, .05], b], [[0, -.27, -.2], [.2, .075, .18], b], [[0, .1, .1], [0, -.05, .5], .24, .26, a], ...[-1, 1].flatMap(s => [[[s * .18, -.03, -.17], [.085, .08, .1], a], [[s * .2, -.05, -.08], [s * .15, -.27, -.2], .075, .075, b], [[s * .12, .045, -.32], [.062, .05, .07], null], [[s * .028, -.045, -.37], [.015, .024, .03], null]]), [[0, -.155, -.3], [.15, .05, .15], null]], .026, .06, .003), blob([0, -.15, -.2], [.16, .06, .1], dk), ...[-1, 1].flatMap(s => [...horn(s), bone([s * .15, -.24, -.33], [s * .21, .04, -.44], .034, .004, h, bn, 7)]),
+      ...[-3, -2, -1, 0, 1, 2, 3].flatMap(i => [bone([i * .044, -.1, -.35 + Math.abs(i) * .02], [i * .044, -.165 - (i % 2) * .015, -.36 + Math.abs(i) * .02], .015, .003, '#cfc19c', bn, 5), bone([i * .046, -.21, -.36 + Math.abs(i) * .022], [i * .046, -.15, -.365 + Math.abs(i) * .022], .014, .003, '#bfb08a', bn, 5)]), bone([0, .3, -.12], [.03, .33, .2], .06, .05, p), ...barnacles([[-.16, .3, .06, .05, 0, .4], [-.08, .33, .12, .038]]), ...kelp([[-.22, .18, .15, .5, 1], [.2, .2, .18, .55, 2]])]), [0, 1.95, -.62]],
+    eyes: [mk([-1, 1].map(s => [G.ball(.027, 8, 6), '#fff', [s * .12, .045, -.292]])), [0, 1.95, -.62], glow('#e8892e')],
+    armL: [arm(-1), [-.9, 1.95, -.1]], armR: [arm(1), [.9, 1.95, -.1]], legL: [leg(-1), [-.33, .84, 0]], legR: [leg(1), [.33, .84, 0]]
   };
 })();
 const boarG = (() => {
@@ -578,6 +643,7 @@ Object.assign(buildGeo, {
   barrel: mk([[G.cyl(.4, .34, .5, 11), '#96683c', [0, .75, 0]], [G.cyl(.34, .4, .1, 11), '#96683c', [0, 1.04, 0]], [G.cyl(.4, .33, .5, 11), '#8a5f37', [0, .27, 0], [3.14, 0, 0]], [G.cyl(.415, .415, .07, 11), '#d9824a', [0, .5, 0]], [G.cyl(.385, .385, .06, 11), '#d9824a', [0, .92, 0]], [G.cyl(.3, .3, .02, 11), '#58c7ea', [0, 1.095, 0]]])
 });
 Object.assign(toolGeo, {
+  shovel: mk([[G.cyl(.02, .023, .92, 8), '#8a6440', [0, .22, 0], undefined, undefined, true, WOOD], [G.cyl(.018, .018, .17, 8), '#75522f', [0, -.25, 0], [0, 0, 1.57], undefined, true, WOOD], [G.cyl(.03, .024, .16, 8), '#70777a', [0, .66, 0], undefined, undefined, true, METAL], [G.box(.2, .2, .018), '#878e91', [0, .8, 0], undefined, undefined, undefined, METAL], [G.cyl(.1, .1, .018, 14), '#878e91', [0, .9, 0], [1.57, 0, 0], [1, 1, 1.25], undefined, METAL], [G.box(.014, .24, .026), '#6b7174', [0, .8, -.006], undefined, undefined, undefined, METAL]]),
   pick: mk([[G.cyl(.024, .028, .8, 6), '#8a5f37', [0, .16, 0]], [G.cone(.055, .4, 5), '#a9adb0', [0, .5, -.2], [-1.75, 0, 0]], [G.cone(.055, .4, 5), '#a9adb0', [0, .5, .2], [1.75, 0, 0]], [G.box(.08, .1, .12), '#d8c566', [0, .5, 0]]]),
   cspear: mk([[G.cyl(.022, .026, 1.75, 6), '#6f4526', [0, .3, 0]], [G.cone(.07, .42, 4), '#e8894a', [0, 1.36, 0]], [G.box(.24, .05, .04), '#e8894a', [0, 1.12, 0]], [G.cyl(.032, .032, .14, 6), '#3fa58c', [0, 1.05, 0]]]),
   gsword: mk([[G.box(.025, .95, .09), '#ffd23f', [0, .68, 0]], [G.cone(.064, .16, 4), '#ffe88a', [0, 1.23, 0], [0, .785, 0], [.3, 1, 1]], [G.box(.06, .06, .3), '#b8801f', [0, .2, 0]], [G.cyl(.026, .026, .24, 6), '#5b2f22', [0, .06, 0]], [G.ico(.05, 0), '#ee5038', [0, -.08, 0]]]),
@@ -903,6 +969,7 @@ function hiss(f, len, vol, type = 'bandpass', q = 1) { if (!AC) return; const t 
 function tone(a, b, len, vol, type = 'sine', at = 0, lp) { if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.05, len / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + len); if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f).connect(g); } else o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02); }
 const sfx = {
   swing: () => hiss(900, .16, .12), chop: () => { hiss(700, .09, .5); tone(170, 70, .12, .4, 'triangle'); }, stone: () => { hiss(2600, .06, .4); tone(900, 500, .07, .15, 'square', 0, 2000); }, hit: () => { hiss(380, .13, .6, 'lowpass'); tone(130, 50, .15, .4); },
+  dig: () => { hiss(520, .16, .5, 'lowpass'); hiss(1900, .08, .16); tone(110, 60, .1, .2); },
   take: () => { tone(520, 780, .1, .14, 'triangle'); tone(780, 1040, .1, .1, 'triangle', .07); }, craft: () => [392, 523, 659].forEach((f, i) => tone(f, f, .2, .13, 'triangle', i * .08)), hurt: () => { tone(260, 110, .25, .3, 'sawtooth', 0, 900); hiss(300, .15, .4, 'lowpass'); }, fall: () => { hiss(300, .7, .5, 'lowpass'); tone(90, 40, .4, .5); },
   eat: () => { hiss(1500, .07, .25); setTimeout(() => hiss(1300, .07, .2), 130); }, drink: () => { tone(300, 600, .09, .15); tone(320, 650, .09, .15, 'sine', .14); }, step: () => hiss(420, .07, .07, 'lowpass'),
   groan: v => { const f = rand(70, 105); tone(f, f * .7, rand(.8, 1.4), v, 'sawtooth', 0, 520); }, screech: v => { tone(1100, 420, .3, v * .5, 'sawtooth', 0, 2400); }, roar: v => { tone(95, 45, 1.2, v * 1.6, 'sawtooth', 0, 380); hiss(220, .9, v, 'lowpass'); },
@@ -910,7 +977,7 @@ const sfx = {
 };
 
 /* ---------- state ---------- */
-const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0 });
+const fresh = seed => ({ v: 4, seed, t: .3, day: 1, x: 0, z: 0, hp: 100, food: 85, water: 80, stam: 100, pack: [{ k: 'water', n: 5 }, { k: 'cooked', n: 1 }, { k: 'axe', n: 1 }, { k: 'torch', n: 1 }, ...Array(10).fill(null)], has: {}, torch: 0, stage: 0, put: {}, looted: 0, drops: [], lit: false, won: false, kills: 0, wave: 0, builds: [], wx: 'clear', wxT: 100, dig: 0, dug: {}, holes: [], relics: [], folk: [], track: -1, folkT: 105, site: null, ring: null, campLv: 0 });
 let S = fresh(1), look = randomLook(), who = '', mode = 'load';   // modes: title, look, play, craft, paused, dead, ending, won
 const P = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, ground: true, swing: 0, cool: 0, hurt: 0, air: 100, top: 0, step: 0, moving: 0, sprint: false };
 const me = P, view = { yaw: 0, pitch: -.2, d: 4 };
@@ -921,19 +988,24 @@ const turtleG = (() => { const sh = '#5a5a3a', sk = '#6d7250', f = s => mk([[G.b
   torso: [mk([[G.ball(.5, 14, 8, 1.6), sh, [0, 0, 0], undefined, [.95, .55, 1.2], true, STONE], [G.cyl(.49, .4, .1, 14), '#b0a878', [0, -.03, 0], undefined, [.95, 1, 1.2], true, STONE]]), [0, 0, 0]], head: [mk([[G.cap(.1, .14), sk, [0, .02, -.72], [1.57, 0, 0], undefined, true, STONE], ...[-1, 1].map(s => [G.ball(.018, 6, 5), '#111', [s * .07, .06, -.82], undefined, undefined, true])]), [0, 0, 0]],
   fl: [f(-1), [-.38, 0, -.35]], fr: [f(1), [.38, 0, -.35]], bl: [f(-1), [-.3, 0, .45]], br: [f(1), [.3, 0, .45]] }; })();
 const dolphinG = { torso: [mk([[G.cap(.24, .95), '#6d7f8a', [0, 0, 0], [1.57, 0, 0], [1, 1, 1.05], true], [G.cap(.19, .8), '#c3ccd0', [0, -.08, -.05], [1.57, 0, 0], undefined, true], [G.cap(.055, .2), '#6d7f8a', [0, -.04, -.85], [1.57, 0, 0], undefined, true], [G.cone(.13, .32, 5), '#5f707a', [0, .3, .1], [.6, 0, 0], [.3, 1, 1.3], true], ...[-1, 1].map(s => [G.cone(.1, .4, 5), '#5f707a', [s * .32, -.12, -.25], [.4, 0, s * -1.9], [1, 1, .3], true])]), [0, 0, 0]], tail: [mk([[G.cone(.17, .7, 8), '#6d7f8a', [0, 0, .3], [1.57, 0, 0], undefined, true], [G.ball(.3, 8, 5), '#5f707a', [0, 0, .66], undefined, [1.05, .1, .42], true]]), [0, 0, .62]] };
-const sharkG = { torso: [mk([[G.ball(.5, 16, 10), '#4c565c', [0, 0, 0], undefined, [.8, .85, 2.5], true, STONE], [G.ball(.44, 14, 8), '#98978c', [0, -.12, -.1], undefined, [.8, .75, 2.4], true, STONE], [G.cone(.26, .75, 5), '#434c52', [0, .58, .1], [.5, 0, 0], [.22, 1, 1.2], true], ...[-1, 1].map(s => [G.cone(.2, .85, 5), '#434c52', [s * .62, -.15, -.2], [.5, 0, s * -1.95], [1, 1, .25], true]), [G.ball(.27, 10, 6), '#2a0f0e', [0, -.17, -.98], undefined, [1, .55, .7], true], ...Array.from({ length: 11 }, (_, i) => [G.cone(.028, .1, 4), '#e6e0cc', [Math.sin((i - 5) * .27) * .26, -.07, -.9 - Math.cos((i - 5) * .27) * .24], [3.14, 0, 0]])]), [0, 0, 0]],
-  tail: [mk([[G.cone(.3, 1.2, 10), '#4c565c', [0, 0, .5], [1.57, 0, 0], undefined, true, STONE], [G.cone(.17, .95, 5), '#434c52', [0, .35, 1.12], [.6, 0, 0], [.2, 1, 1.2], true], [G.cone(.13, .6, 5), '#434c52', [0, -.25, 1.08], [2.6, 0, 0], [.2, 1, 1.2], true]]), [0, 0, .85]], eyes: [mk([-1, 1].map(s => [G.ball(.045, 7, 5), '#fff', [s * .31, .1, -.82]])), [0, 0, 0], glow('#ff5a3a')] };
-const serpentG = (() => { const o = { head: [mk([[lumpy(G.ico(.5, 2), .1, 2), '#3f5552', [0, 0, 0], undefined, [.9, .7, 1.35]], [G.box(.55, .12, .7), '#2f403e', [0, -.32, -.2], [.2, 0, 0]], ...[-1, 1].flatMap(s => [[G.cone(.07, .5, 5), '#b8ab88', [s * .3, .35, .2], [-.9, 0, 0]], ...[0, 1, 2].map(i => [G.cone(.03, .17, 4), '#e6e0cc', [s * .24, -.24, -.2 - i * .17], [3.14, 0, 0]])]), ...Array.from({ length: 4 }, (_, i) => [G.cone(.1, .4, 4), '#6a8a78', [0, .4 - i * .03, i * .2 - .1], [.5, 0, 0], [.25, 1, 1]])]), [0, 0, 0]], eyes: [mk([-1, 1].map(s => [G.ball(.07, 8, 6), '#fff', [s * .33, .1, -.4]])), [0, 0, 0], glow('#9dffcf')] };
-  for (let i = 0; i < 9; i++) { const w = .44 * (1 - (i / 9) ** 2 * .8); o['s' + i] = [mk([[lumpy(G.ico(w, 2), .06, i), i % 2 ? '#3f5552' : '#384c49', [0, 0, 0], undefined, [1, 1, 1.5]], [G.cone(w * .3, w * 1.1, 4), '#6a8a78', [0, w * 1.1, 0], [.4, 0, 0], [.25, 1, 1]]]), [0, 0, .6 + i * .62]]; } return o; })();
+const sharkG = { torso: [mk([[G.ball(.5, 16, 10), '#4c565c', [0, 0, 0], undefined, [.8, .85, 2.5], true, FLESH], ...[-1, 1].flatMap(s => [0, 1, 2, 3].map(i => blob([s * (.355 + i * .01), -.02, -.5 + i * .075], [.02, .14 - i * .012, .014], '#1d1614', FLESH, 7, 6))), bone([.1, .39, -.5], [.27, .3, -.1], .012, .012, '#7d6560'), bone([.02, .4, -.36], [.2, .36, .04], .01, .01, '#7d6560'), [G.ball(.44, 14, 8), '#98978c', [0, -.12, -.1], undefined, [.8, .75, 2.4], true, STONE], [G.cone(.26, .75, 5), '#434c52', [0, .58, .1], [.5, 0, 0], [.22, 1, 1.2], true], ...[-1, 1].map(s => [G.cone(.2, .85, 5), '#434c52', [s * .62, -.15, -.2], [.5, 0, s * -1.95], [1, 1, .25], true]), [G.ball(.27, 10, 6), '#2a0f0e', [0, -.17, -.98], undefined, [1, .55, .7], true], ...Array.from({ length: 11 }, (_, i) => [G.cone(.028, .1, 4), '#e6e0cc', [Math.sin((i - 5) * .27) * .26, -.07, -.9 - Math.cos((i - 5) * .27) * .24], [3.14, 0, 0]])]), [0, 0, 0]],
+  tail: [mk([[G.cone(.3, 1.2, 10), '#4c565c', [0, 0, .5], [1.57, 0, 0], undefined, true, STONE], [G.cone(.17, .95, 5), '#434c52', [0, .35, 1.12], [.6, 0, 0], [.2, 1, 1.2], true], [G.cone(.13, .6, 5), '#434c52', [0, -.25, 1.08], [2.6, 0, 0], [.2, 1, 1.2], true]]), [0, 0, .85]], eyes: [mk([-1, 1].map(s => [G.ball(.036, 8, 6), '#fff', [s * .315, .1, -.82]])), [0, 0, 0], glow('#0d0a0a')] };
+const serpentG = (() => { const sk = '#3d524e', bl = '#7f8a74', fin = '#4f6a5c', bn = '#d3c8a8', o = { head: [mk([blob([0, .05, .02], [.42, .34, .56], sk), blob([0, .02, -.48], [.29, .2, .36], sk), blob([0, .17, -.3], [.31, .09, .28], '#31433f'), blob([0, -.12, -.4], [.24, .09, .38], '#1a0808'), blob([0, -.3, -.34], [.26, .1, .42], bl), blob([0, -.17, -.42], [.09, .04, .26], '#6b2a28'), ...[-1, 1].flatMap(s => [blob([s * .27, .13, -.38], [.1, .09, .11], '#1b1410'), blob([s * .1, .13, -.8], [.03, .025, .03], '#140c0a', FLESH, 7, 5), ...[0, 1, 2, 3, 4].flatMap(i => [bone([s * (.13 + i * .025), -.08, -.76 + i * .12], [s * (.13 + i * .025), -.25 + i * .02, -.8 + i * .12], .024, .002, bn, STONE, 6), bone([s * (.12 + i * .025), -.27, -.68 + i * .12], [s * (.13 + i * .025), -.14, -.72 + i * .12], .02, .002, bn, STONE, 6)]), ...chain([[s * .26, .24, 0], [s * .38, .42, .2], [s * .36, .5, .48]], .07, .006, '#a3987c', STONE), ...[0, 1, 2].map(i => bone([s * .36, 0, .12 + i * .12], [s * .66, .1 - i * .14, .42 + i * .1], .03, .004, fin))]), ...Array.from({ length: 5 }, (_, i) => bone([0, .28 + i * .02, -.25 + i * .15], [0, .52 + i * .03, -.02 + i * .16], .045, .005, fin)), ...barnacles([[.25, .27, .2, .05, 0, -.5], [-.2, .31, .28, .06, 0, .4]])]), [0, 0, 0]], eyes: [mk([-1, 1].map(s => [G.ball(.045, 8, 6), '#fff', [s * .335, .145, -.405]])), [0, 0, 0], glow('#c8e07a')] };
+  for (let i = 0; i < 9; i++) { const w = .44 * (1 - (i / 9) ** 2 * .8); o['s' + i] = [mk([blob([0, 0, 0], [w, w, .52], i % 2 ? sk : '#384c48'), blob([0, -w * .22, 0], [w * .84, w * .82, .5], bl), ...[-.2, 0, .2].map(z => blob([0, w * .55, z], [w * .72, w * .5, .13], '#31433f', SHELL, 12, 7)), ...[-.18, .08].map(z => bone([0, w * .85, z], [0, w * 1.75, z + .24], w * .13, .005, fin)), ...(i % 3 === 1 ? [-1, 1].map(s => bone([s * w * .8, -w * .2, 0], [s * w * 2.1, -w * .7, .34], w * .22, .01, fin)) : [])]), [0, 0, .6 + i * .62]]; } return o; })();
 const meatGeo = mk([[G.ball(.17, 12, 8), '#8e3b32', [0, .1, 0], undefined, [1.3, .55, .95], true, CLOTH], [G.ball(.175, 12, 8), '#d6b8a4', [0, .085, 0], undefined, [1.33, .4, 1], true, CLOTH], [G.cap(.026, .22), '#e6dcc6', [.22, .1, 0], [0, 0, 1.4], undefined, true]]);
-const HANDS = ['axe', 'sharp', 'spear', 'pick', 'cspear', 'gsword', 'bow'];
+const HANDS = ['shovel', 'axe', 'sharp', 'spear', 'pick', 'cspear', 'gsword', 'bow'];
 const HELD = -.285;
 function dress() {
   if (hero) { scene.remove(hero.g); hero.g.traverse(o => o.geometry && o.userData.mine && o.geometry.dispose()); }
-  hero = rigFrom(lookHuman(look, S.has.mail ? 2 : S.has.vest)); hero.g.traverse(o => { if (o.isMesh) o.userData.mine = 1; }); scene.add(hero.g);
+  hero = rigFrom(lookHuman(look, S.has.mail ? 2 : S.has.vest, S.has.bag ? 2 : 1)); hero.g.traverse(o => { if (o.isMesh) o.userData.mine = 1; }); scene.add(hero.g);
   held = {}; for (const k in toolGeo) { const m = held[k] = mesh(toolGeo[k]); m.position.set(0, HELD, -.02); m.rotation.x = -1.45; (k === 'torch' || k === 'lantern' ? hero.foreL : hero.foreR).add(m); m.visible = false; }
   held.flame = flame(.34); held.flame.position.y = .48; held.torch.add(held.flame); held.lantern.rotation.x = -1.25;
+  worn = {}; const w = [.88, 1, 1.18][look.build]; for (const k in WORN) { const [p, q, c = 1] = WORN[k], m = worn[k] = mesh(toolGeo[k]); m.position.set(p[0] * (p[3] ? w : 1), p[1], p[2]); m.rotation.set(...q); m.scale.setScalar(c); hero.torso.add(m); } showGear(true);
 }
+// Tools you own but are not holding hang from the belt or the backpack.
+const WORN = { axe: [[.2, -.27, .07, 1], [0, 3.14, -.06], .82], sharp: [[.2, -.3, .07, 1], [0, 3.14, -.06], .8], gsword: [[-.2, .08, .05, 1], [2.85, 0, 0], .78], pick: [[.19, .1, .2], [0, 0, -.08], .85], shovel: [[-.2, .02, .21], [0, 3.14, .07], .82], spear: [[.2, -.05, .35], [0, 0, .42], .82], cspear: [[.2, -.05, .35], [0, 0, .42], .82], bow: [[-.05, .28, .2], [0, 1.57, .5], .95], torch: [[-.13, .3, .3], [0, 0, .12], .7], lantern: [[.17, .2, .31], [0, 0, 0], .8] };
+let worn = {};
+function showGear(on) { hero.pack.visible = on; for (const k in worn) worn[k].visible = on && has(k) && !held[k].visible && !(k === 'axe' && has('sharp')) && !(k === 'spear' && has('cspear')); }
 function animate(r, sp, t, o = {}) {           // walk cycle shared by people
   const a = Math.sin(t) * sp, c = Math.cos(t); r.legL.rotation.x = a; r.legR.rotation.x = -a;
   if (r.shinL) { r.shinL.rotation.x = -(.06 + Math.max(0, c) * 1.25 * sp); r.shinR.rotation.x = -(.06 + Math.max(0, -c) * 1.25 * sp); r.foreL.rotation.x = o.foreL ?? .18 + sp * .75; r.foreR.rotation.x = o.foreR ?? .18 + sp * .75; }
@@ -1035,19 +1107,21 @@ function poseSwim() {
   const w = P.step, go = clamp(P.moving / 2, 0, 1), up = P.y > FLOAT - .4 && go < .25, tilt = up ? -.25 : lerp(-.9, -1.45, go) + clamp((P.dvy || 0) * .18, -.4, .4); hero.g.rotation.set(tilt, P.face, 0, 'YXZ'); hero.g.position.set(P.x + Math.sin(P.face) * (up ? 0 : .75), P.y + (up ? -.1 : .82) + Math.sin(perf * 1.6) * .05, P.z + Math.cos(P.face) * (up ? 0 : .75));
   const sw = P.swing > 0; hero.legL.rotation.x = Math.sin(w * 2.4) * .32; hero.legR.rotation.x = -Math.sin(w * 2.4) * .32; hero.shinL.rotation.x = -.25 - Math.max(0, Math.cos(w * 2.4)) * .3; hero.shinR.rotation.x = -.25 - Math.max(0, -Math.cos(w * 2.4)) * .3; hero.armL.rotation.set(up ? .7 + Math.sin(w) * .3 : 1.5 + Math.sin(w) * 1.4, 0, up ? -.9 : -.25); hero.armR.rotation.set(sw ? 2.6 - P.swing * 1.6 : up ? .7 - Math.sin(w) * .3 : 1.5 - Math.sin(w) * 1.4, 0, up ? .9 : .25); hero.foreL.rotation.x = hero.foreR.rotation.x = .35; hero.torso.rotation.x = 0; hero.head.rotation.x = up ? .1 : .7; hero.head.position.y = 1.36;
 }
+const pose2 = u => Math.sin(clamp(u / .75, 0, 1) * 3.14);
 function poseHero(dt) {
   hero.g.position.set(P.x, P.y, P.z); hero.g.rotation.y = P.face;
   P.swing = Math.max(0, P.swing - dt * 2.6); hero.g.rotation.x = 0;
-  if (P.car) return poseDriver(hero, P.car, -.33, held);
-  if (P.swim) { poseSwim(); for (const k of HANDS) held[k].visible = held.now === k; held.torch.visible = false; held.lantern.visible = !!S.torch && has('lantern'); return; }
+  if (P.car) { poseDriver(hero, P.car, -.33, held); return showGear(false); }
+  if (P.swim) { poseSwim(); for (const k of HANDS) held[k].visible = held.now === k; held.torch.visible = false; held.lantern.visible = !!S.torch && has('lantern'); return showGear(true); }
   const u = 1 - P.swing, act = P.swing > 0, stab = held.now === 'spear' || held.now === 'cspear', arc = act ? (u < .3 ? lerp(0, 2.6, u / .3) : lerp(2.6, .2, smooth(.3, .62, u))) : 0;
   const run = clamp(P.moving / 5, 0, 1);
   animate(hero, run * .85, P.step, { armR: held.now === 'bow' ? (act ? 1.55 : .5) : act ? (stab ? 1.35 + Math.sin(u * 3.14) * .25 : arc) : held.now ? .1 + Math.sin(P.step) * run * .4 : undefined, foreR: held.now === 'bow' ? .05 : act ? .22 : held.now ? .45 + run * .3 : undefined, armL: S.torch ? .75 : undefined, foreL: S.torch ? .6 : undefined });
   if (!P.ground) { hero.legL.rotation.x = .8; hero.legR.rotation.x = -.2; hero.shinL.rotation.x = -1; hero.shinR.rotation.x = -.7; }
   hero.torso.rotation.x = hero.head.rotation.x = -run * .1; hero.head.position.y = 1.36 + (calm ? 0 : Math.sin(perf * 2) * .006); hero.head.rotation.x = -run * .1;
   hero.g.position.y += Math.abs(Math.sin(P.step)) * run * .05;
+  { const d = held.now === 'shovel' && act && pose2(u); held.shovel.rotation.x = d ? -2.35 + d * .7 : -1.45; if (d !== false && held.now === 'shovel' && act) { hero.armR.rotation.x = .95 - d * .5; hero.armL.rotation.x = 1.15 - d * .5; hero.armL.rotation.z = .42; hero.foreL.rotation.x = .3; hero.foreR.rotation.x = .35; hero.torso.rotation.x = -.18 - d * .3; hero.head.rotation.x = -.3; hero.head.position.z = -.1 - d * .12; } else hero.head.position.z = 0; }
   if (stab && act) { const f = Math.sin(clamp((u - .1) / .5, 0, 1) * 3.14) * .55; held.spear.position.y = held.cspear.position.y = HELD - f; } else held.spear.position.y = held.cspear.position.y = HELD;
-  for (const k of HANDS) held[k].visible = held.now === k; const lit = !!S.torch; held.lantern.visible = lit && has('lantern'); held.torch.visible = lit && !has('lantern');
+  for (const k of HANDS) held[k].visible = held.now === k; const lit = !!S.torch; held.lantern.visible = lit && has('lantern'); held.torch.visible = lit && !has('lantern'); showGear(true);
 }
 
 /* ---------- monsters and animals ---------- */
@@ -1075,11 +1149,11 @@ function spawnNear() {
 }
 function dropMonster(m, burn) {
   m.dead = true; scene.remove(m.rig.g); const y = m.y + (m.type === 'brute' ? 1.3 : .8);
-  puff(m.x, y, m.z, burn ? ['#ffb52e', '#ff6a1f', '#4a4038'] : m.type === 'crawler' ? ['#8f63b8', '#5b3f78'] : ['#7fa36f', '#4d6a4a', '#3d4650'], burn ? 16 : 20, { w: .4, up: burn ? 4 : 3, lit: burn, g: burn ? 2 : 9, life: 1.1, s: .13 });
+  puff(m.x, y, m.z, burn ? ['#ffb52e', '#ff6a1f', '#4a4038'] : m.type === 'crawler' ? ['#4a3a3c', '#6d7a4a', '#2e2427'] : ['#5a2a24', '#4a4d42', '#33302b'], burn ? 16 : 20, { w: .4, up: burn ? 4 : 3, lit: burn, g: burn ? 2 : 9, life: 1.1, s: .13 });
 }
 function hurtMonster(m, dmg, dx, dz, k = 5) {
   m.hp -= dmg; m.stun = m.type === 'brute' ? .08 : .32; const f = m.type === 'brute' ? .25 : 1; m.kx = dx * k * f; m.kz = dz * k * f; m.brave = 0; m.flash = .15;
-  puff(m.x, m.y + 1, m.z, m.type === 'crawler' ? '#b98be0' : '#8fd06a', 6); sfx.hit();
+  puff(m.x, m.y + 1, m.z, m.type === 'crawler' ? '#7d8a50' : '#5e2620', 7); sfx.hit();
   if (m.hp <= 0 && !m.dead) { dropMonster(m); S.kills++; loot(m); for (const f of folk) if (f.met && !f.inn && far(f, m) < 14 && far(P, m) < 14) trustUp(f, 5); }
 }
 function loot(m) {                              // every monster leaves meat, and often some other food
@@ -1168,9 +1242,9 @@ function stepMonster(m, dt) {
 }
 function poseMonster(m, b = 0) {
   const R = m.rig, w = Math.sin(m.step);
-  if (m.type === 'zombie') { animate(R, .55, m.step, { armL: 1.35 + m.pose * .4 + b * .7 + w * .08, armR: 1.1 - m.pose * .5 + b * .9 - w * .1, foreL: .25 + m.pose * .5, foreR: .45 }); R.torso.rotation.x = -.16; R.torso.rotation.z = w * .07; R.head.rotation.z = R.eyes.rotation.z = m.pose * .8 - .2; R.head.position.z = R.eyes.position.z = -.09; }
+  if (m.type === 'zombie') { animate(R, .55, m.step, { armL: 1.35 + m.pose * .4 + b * .7 + w * .08, armR: 1.1 - m.pose * .5 + b * .9 - w * .1, foreL: .25 + m.pose * .5, foreR: .45 }); const jerk = calm ? 0 : Math.pow(Math.max(0, Math.sin(perf * 1.9 + m.pose * 30)), 14) * .35; R.legR.rotation.x *= .45; R.shinR.rotation.x = -.12; R.torso.rotation.x = -.24 - b * .15; R.torso.rotation.z = w * .13 + m.pose * .12; R.head.rotation.x = R.eyes.rotation.x = .1 - jerk * .5; R.head.rotation.y = R.eyes.rotation.y = jerk; R.head.rotation.z = R.eyes.rotation.z = m.pose * .8 - .2; R.head.position.z = R.eyes.position.z = -.13 - b * .03; }
   else if (m.type === 'crawler') { for (let i = 0; i < 6; i++) { const a = Math.sin(m.step * 2.2 + (i % 2 ? 3.14 : 0) + Math.floor(i / 2) * 2); R['l' + i].rotation.y = a * .4; R['l' + i].rotation.z = Math.max(0, a) * (i % 2 ? .25 : -.25); } R.c0.rotation.x = R.c1.rotation.x = .3 + b * .8; R.torso.position.y = R.eyes.position.y = .55 + Math.sin(m.step * 3) * .03; }
-  else { animate(R, .5, m.step); R.armL.rotation.x = -w * .4 + b * 2; R.armR.rotation.x = w * .4 + b * 2; R.torso.rotation.z = w * .06; }
+  else { animate(R, .5, m.step); R.armL.rotation.x = -w * .4 + b * 2; R.armR.rotation.x = w * .4 + b * 2; R.torso.rotation.z = w * .08; const br = Math.sin(perf * 2.2 + m.pose * 9); R.torso.scale.set(1 + br * .012, 1 + br * .012, 1 + br * .022); R.torso.rotation.x = -b * .22; R.head.rotation.x = R.eyes.rotation.x = br * .04 - b * .2; R.head.rotation.z = R.eyes.rotation.z = w * .07; }
 }
 /* ---------- survivors ---------- */
 // People who wash ashore. Each has a job, a mood that events push up and down, and things to say about it.
@@ -1333,7 +1407,7 @@ function poseFolk(f, dt) {
 function tagEls() { $('tags').replaceChildren(); for (const f of folk) { const e = f.el = document.createElement('div'), q = document.createElement('q'), n = document.createElement('span'), m = document.createElement('small'), bars = document.createElement('p'); bars.innerHTML = '<i style="--c:#ee5038"><u></u></i><i style="--c:#ffb52e"><u></u></i><i style="--c:#58c7ea"><u></u></i>'; f.elb = bars; e.append(q, n, m, bars); e.hidden = true; $('tags').append(e); f.elq = q; f.eln = n; f.elm = m; } }
 const TV = new THREE.Vector3();
 function drawTags(dt) {                          // names, moods and speech above their heads
-  drawTrack();
+  drawTrack(); showMounds();
   for (const f of folk) {
     if (mode !== 'title') poseFolk(f, dt); else f.rig.g.visible = false; const e = f.el; if (!e) continue; const d = far(f, P), on = mode === 'play' && !f.inn && P.x < 500 && d < (f.wordsT > 0 || needy(f) ? 16 : 9); if (!on) { if (!e.hidden) e.hidden = true; continue; }
     TV.set(f.x, f.y + (f.down || !f.met ? .7 : 1.95), f.z).project(camera); const vis = TV.z < 1 && Math.abs(TV.x) < 1.1; e.hidden = !vis; if (!vis) continue; e.style.transform = `translate(${((TV.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - TV.y) / 2 * innerHeight).toFixed(1)}px) translateY(-100%)`;
@@ -1442,8 +1516,8 @@ function hurtPlayer(d, m) {
 }
 
 /* ---------- gathering and using things ---------- */
-const NAMES = { pick: 'Pickaxe', coal: 'Coal', copper: 'Copper', gold: 'Gold', cspear: 'Copper spear', gsword: 'Gold sword', bow: 'Bow', arrow: 'Arrows', lantern: 'Lantern', stew: 'Stew', water: 'Water flask', axe: 'Basic axe', sharp: 'Sharp axe', spear: 'Spear', torch: 'Torch', wool: 'Wool', wood: 'Wood', stone: 'Stone', fibre: 'Fibre', fruit: 'Fruit', coconut: 'Coconut', gear: 'Old gear', meat: 'Raw meat', fish: 'Raw fish', cooked: 'Meal', hide: 'Hide', bandage: 'Bandage' };
-const STACK = { water: 1, axe: 1, sharp: 1, spear: 1, pick: 1, cspear: 1, gsword: 1, bow: 1, lantern: 1, stew: 5, torch: 1, fruit: 10, coconut: 10, meat: 10, fish: 10, cooked: 10, bandage: 10 }, FLASK = 5, stackOf = k => STACK[k] || 20;
+const NAMES = { shovel: 'Shovel', pick: 'Pickaxe', coal: 'Coal', copper: 'Copper', gold: 'Gold', cspear: 'Copper spear', gsword: 'Gold sword', bow: 'Bow', arrow: 'Arrows', lantern: 'Lantern', stew: 'Stew', water: 'Water flask', axe: 'Basic axe', sharp: 'Sharp axe', spear: 'Spear', torch: 'Torch', wool: 'Wool', wood: 'Wood', stone: 'Stone', fibre: 'Fibre', fruit: 'Fruit', coconut: 'Coconut', gear: 'Old gear', meat: 'Raw meat', fish: 'Raw fish', cooked: 'Meal', hide: 'Hide', bandage: 'Bandage' };
+const STACK = { shovel: 1, water: 1, axe: 1, sharp: 1, spear: 1, pick: 1, cspear: 1, gsword: 1, bow: 1, lantern: 1, stew: 5, torch: 1, fruit: 10, coconut: 10, meat: 10, fish: 10, cooked: 10, bandage: 10 }, FLASK = 5, stackOf = k => STACK[k] || 20;
 const hasLight = () => has('torch') || has('lantern');
 const chestsNear = () => built.filter(b => b.k === 'chest' && Math.hypot(b.x - P.x, b.z - P.z) < 12);
 const has = k => S.pack.some(s => s && s.k === k), sum = (l, k) => l.reduce((a, s) => a + (s && s.k === k ? s.n : 0), 0);
@@ -1488,20 +1562,22 @@ function findTarget() {
   if (!S.lit && !S.won) test(boat, boat.x, boat.z, 1.8, 1.9, () => S.stage < 4 ? { kind: 'boat', label: `${STAGES[S.stage].label} (${costText(needs())} to go)` } : { kind: 'sail', label: 'Get ready to sail at dawn' }, -.6);
   for (const c of caves) test(c, c.ex, c.ez, .8, 2.2, () => ({ kind: 'cave', label: 'Enter the cave' })); { const c = caveOf(P.x); if (c) test(c, c.exit.x, c.exit.z, .8, 2.6, () => ({ kind: 'leave', label: 'Leave the cave' }), .3); }
   for (const f of folk) if (!f.inn && P.x < 500) test(f, f.x, f.z, .3, 1.7, () => ({ kind: 'talk', label: f.met ? f.down ? 'Help ' + f.name : 'Talk to ' + f.name : 'Help the survivor' }), -.4);
+  for (const m of mounds) if (m.m.visible) test(m, m.x, m.z, .5, 1.4, () => ({ kind: 'dig', label: has('shovel') ? ['Dig here', 'Dig up the bones', 'Dig out the crate'][m.kind] : 'Something is buried here. Craft a shovel', bar: m.work ? 1 - m.work / digStrokes() : null }), .1);
   if (!S.looted) test(ruin, ruin.x, ruin.z, 1.7, 2, () => ({ kind: 'loot', label: 'Search the old chest' }));
   if (P.y < .2 && P.x < 500 && sea1) { let f0 = null, fd = 2.5; for (const f of sea1.fish) if (f.s.on) { const d = Math.hypot(f.x - P.x, f.wz - P.z, (f.wy - P.y - .9) * .5); if (d < fd) { fd = d; f0 = f; } } if (f0 && (!best || best.kind !== 'mob')) best = { o: f0, x: f0.x, z: f0.wz, kind: 'fish', label: 'Catch fish', noRing: 1 }; }
   if (!best && P.x < 500) for (const q of ponds) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 8.3 && P.y < q.y + .75) best = { o: q, x: q.x, z: q.z, kind: 'drink', label: 'Drink fresh water', noRing: 1 }; }
   return best;
 }
-const WEAPON = { gsword: { dmg: 72, reach: 2, arc: .2 }, cspear: { dmg: 54, reach: 2.6, arc: .65 }, spear: { dmg: 34, reach: 2.5, arc: .7 }, sharp: { dmg: 30, reach: 1.7, arc: .45 }, axe: { dmg: 22, reach: 1.7, arc: .45 }, pick: { dmg: 20, reach: 1.7, arc: .5 }, bow: { dmg: 40, reach: 1.7, arc: 1 } };
+const WEAPON = { gsword: { dmg: 72, reach: 2, arc: .2 }, cspear: { dmg: 54, reach: 2.6, arc: .65 }, spear: { dmg: 34, reach: 2.5, arc: .7 }, sharp: { dmg: 30, reach: 1.7, arc: .45 }, axe: { dmg: 22, reach: 1.7, arc: .45 }, pick: { dmg: 20, reach: 1.7, arc: .5 }, shovel: { dmg: 18, reach: 1.9, arc: .45 }, bow: { dmg: 40, reach: 1.7, arc: 1 } };
 const axeKind = () => has('sharp') ? 'sharp' : has('axe') ? 'axe' : '', armed = k => k && has(k) && (k !== 'bow' || has('arrow'));
 const weapon = () => armed(S.weapon) ? S.weapon : ['gsword', 'cspear', 'spear', 'sharp', 'axe', 'pick'].find(has) || '';
 function act() {
   if (P.cool > 0 || pending) return; if (placing) { P.cool = .4; return finishPlace(); }
   const t = target; P.cool = .52;
-  if (!t || t.kind === 'mob' || t.kind === 'res') {
+  if (t?.kind === 'dig' && !has('shovel')) return say('Craft a shovel to dig here');
+  if (!t || t.kind === 'mob' || t.kind === 'res' || t.kind === 'dig') {
     if (S.stam < 4) P.cool = .8; S.stam = Math.max(0, S.stam - 4);
-    held.now = t?.kind === 'res' ? (rocky(t.o.type) && has('pick') ? 'pick' : TYPES[t.o.type].tool ? axeKind() : '') : weapon();
+    held.now = t?.kind === 'dig' ? 'shovel' : t?.kind === 'res' ? (rocky(t.o.type) && has('pick') ? 'pick' : TYPES[t.o.type].tool ? axeKind() : '') : weapon();
     P.swing = 1; P.face = t ? Math.atan2(-(t.x - P.x), -(t.z - P.z)) : view.yaw; pending = { t, in: .17 }; sfx.swing(); return;
   }
   P.face = Math.atan2(-(t.x - P.x), -(t.z - P.z)); P.cool = .4; const o = t.o;
@@ -1556,6 +1632,7 @@ function stepShots(dt) {
   shots = shots.filter(s => !s.done);
 }
 function strike(t) {
+  if (held.now === 'shovel' && (!t || t.kind === 'dig')) return dig(t?.o);
   const fx = -Math.sin(P.face), fz = -Math.cos(P.face), w = WEAPON[held.now] || { dmg: 11, reach: 1.7, arc: .45 }; let hit = false;
   if (held.now === 'bow') { if (t?.kind === 'mob' && !t.o.dead && has('arrow')) shootArrow(t.o); return; }
   for (const m of [...monsters, ...boars.filter(b => !b.sheep)]) {
@@ -1572,7 +1649,7 @@ function rest(bed) {
   if (S.lit && n) return say('Not tonight. Stay alive until dawn.'); if (close) return say('They are too close to sleep');
   const home = shackAt(bed.x, bed.z), roof = home && !home.open && home.hp > 0, fire = fires.some(f => f.fuel > 0 && Math.hypot(f.x - bed.x, f.z - bed.z) < 8), woken = n && !roof && Math.random() < (fire ? .2 : .45) * (bed.k === 'mat' ? 1.2 : 1);
   mode = 'rest'; $('black').style.opacity = 0; setTimeout(() => $('black').style.opacity = 1, 700);
-  { const [x, z] = outOf(bed, 0, .82); hero.g.rotation.set(1.57, bed.ry + Math.PI, 0, 'YXZ'); hero.g.position.set(x, bed.y + (bed.k === 'mat' ? .2 : .62), z); hero.head.rotation.x = 0; for (const k of ['legL', 'legR', 'shinL', 'shinR', 'armL', 'armR', 'foreL', 'foreR']) hero[k].rotation.x = 0; for (const k in toolGeo) held[k].visible = false; }
+  { const [x, z] = outOf(bed, 0, .82); hero.g.rotation.set(1.57, bed.ry + Math.PI, 0, 'YXZ'); hero.g.position.set(x, bed.y + (bed.k === 'mat' ? .2 : .62), z); hero.head.rotation.x = 0; for (const k of ['legL', 'legR', 'shinL', 'shinR', 'armL', 'armR', 'foreL', 'foreR']) hero[k].rotation.x = 0; for (const k in toolGeo) held[k].visible = false; showGear(false); }
   setTimeout(() => {
     $('black').style.opacity = 0; mode = 'play'; S.stam = 100; S.hp = Math.min(100, S.hp + (woken ? 15 : home && home.lvl > 1 ? 100 : 50)); S.food = Math.max(8, S.food - 14); S.water = Math.max(8, S.water - 16);
     if (!n) { S.t = .77; say('Rested. The sun is going down.'); }
@@ -1581,6 +1658,53 @@ function rest(bed) {
     hudDirty = true;
   }, 1700);
 }
+/* ---------- digging ---------- */
+// Mounds of disturbed earth hide things. Every find teaches you a little: a better digger senses mounds from further off,
+// needs fewer strokes, finds better things and, from level 3, can spot buried crates.
+const DIG_LV = [0, 6, 18, 38, 70], MOUNDS = 40, RELICS = ['Brass compass', 'Silver locket', 'Ship’s bell', 'Glass float', 'Old sextant', 'Pocket watch', 'Carved whale tooth', 'Jade figurine'];
+const digLevel = () => DIG_LV.filter(n => S.dig >= n).length, digStrokes = () => Math.max(2, 6 - digLevel()), senseR = () => 18 + digLevel() * 12;
+const earthG = (c1, c2, n, r, h) => [blob([0, 0, 0], [r, h, r * .9], c1, STONE, 18, 8), ...Array.from({ length: n }, (_, i) => { const a = i * 2.4, d = r * (.35 + (i * .37 % 1) * .7), s = .05 + (i * .61 % 1) * .09; return [lumpy(G.ico(s, 1), .35, i + 1), i % 3 ? c1 : c2, [Math.cos(a) * d, h * .75 * Math.max(0, 1 - d / r) + s * .3, Math.sin(a) * d], [i, i * 2, 0], undefined, undefined, STONE]; })];
+const moundG = [
+  mk([...earthG('#5f4a35', '#77634a', 22, .7, .2), bone([.2, .1, .1], [.5, .42, -.05], .02, .008, '#6f5c44', BARK, 5)]),
+  mk([...earthG('#57442f', '#77634a', 20, .8, .2), ...[0, 1, 2].map(i => chain([[-.2 + i * .16, .05, .1], [-.24 + i * .16, .3, .02], [-.16 + i * .16, .4, -.16]], .024, .012, '#cfc3a4', STONE, 6)).flat(), blob([.36, .19, .2], [.1, .1, .12], '#cfc3a4', STONE), ...[-1, 1].map(s => blob([.36 + s * .038, .2, .1], [.024, .026, .02], '#1c1511', STONE, 6, 5))]),
+  mk([...earthG('#5f4a35', '#77634a', 18, .85, .18), [G.box(.7, .42, .5), '#6d4a2b', [0, .14, 0], [.3, .5, .22]], ...[-.26, .26].map(x => [G.box(.07, .45, .53), '#2e3134', [x * .88, .14 + x * .2, x * -.42], [.3, .5, .22], undefined, undefined, METAL])])];
+const holeG = [['#5f4a35', '#3a2c1f'], ['#a8906a', '#7d6847']].map(([a, b]) => mk([blob([0, .015, 0], [.42, .03, .4], b, STONE, 16, 5), blob([0, .035, 0], [.27, .02, .25], '#17100b', STONE, 14, 5), ...Array.from({ length: 20 }, (_, i) => { const q = i / 20 * 6.283, s = .08 + (i * .61 % 1) * .08, d = .47 + (i * .37 % 1) * .12; return [lumpy(G.ico(s, 1), .35, i + 1), a, [Math.cos(q) * d, s * .3, Math.sin(q) * d], [i, 0, i], undefined, undefined, STONE]; })]));
+let mounds = [], holes = [], digAt = null;
+const lieFlat = (m, x, z, turn2 = 0) => { const n = V(heightAt(x - .5, z) - heightAt(x + .5, z), 1, heightAt(x, z - .5) - heightAt(x, z + .5)).normalize(); m.position.set(x, heightAt(x, z), z); m.quaternion.setFromUnitVectors(V(0, 1, 0), n).multiply(Q.setFromAxisAngle(V(0, 1, 0), turn2)); };
+const diggable = (x, z) => P.x > 500 ? 'The cave floor is solid rock' : heightAt(x, z) < .35 ? 'Too wet to dig here' : slopeAt(x, z) > .85 ? 'Too steep to dig here' : shackAt(x, z) ? 'Not inside the house' : built.some(b => Math.hypot(b.x - x, b.z - z) < 1.6) || Math.hypot(boat.x - x, boat.z - z) < 3.4 ? 'No room to dig here' : '';
+function addHole(x, z) { const m = mesh(holeG[heightAt(x, z) < 2.4 ? 1 : 0], vc, false); m.receiveShadow = true; lieFlat(m, x, z, x * 7); world.add(m); holes.push({ x, z, m }); if (holes.length > 16) world.remove(holes.shift().m); }
+function addMounds() {                           // own random numbers, so the rest of the island stays as it was
+  for (const m of mounds) scene.remove(m.m); for (const q of holes) world.remove(q.m); mounds = []; holes = []; digAt = null; const R = rng(S.seed * 7 + 4242);
+  for (let i = 0; i < 6000 && mounds.length < MOUNDS; i++) {
+    const n = mounds.length, a = n < 5 ? spawn.a + (R() - .5) * .8 : R() * 6.283, l = Math.hypot(spawn.x, spawn.z), d = n < 5 ? l - 8 - R() * 45 : Math.sqrt(R()) * 185, x = Math.cos(a) * d, z = Math.sin(a) * d, h = heightAt(x, z);
+    if (h < 1.1 || h > 34 || slopeAt(x, z) > .45 || Math.hypot(x - spawn.x, z - spawn.z) < 7 || Math.hypot(x - boat.x, z - boat.z) < 6 || Math.hypot(x - ruin.x, z - ruin.z) < 5 || ponds.some(q => Math.hypot(q.x - x, q.z - z) < 11) || caves.some(c => Math.hypot(c.ex - x, c.ez - z) < 7) || mounds.some(m => Math.hypot(m.x - x, m.z - z) < 11)) continue;
+    let ok = true; near(x, z, 4, c => { if (Math.hypot(c.x - x, c.z - z) < (c.rad || .4) + 1) ok = false; }); if (!ok) continue;
+    const kind = n % 7 === 6 ? 2 : n % 3 === 1 ? 1 : 0, m = mesh(moundG[kind]); lieFlat(m, x, z, R() * 6.283); m.visible = false; scene.add(m); mounds.push({ i: n, x, z, kind, m, work: 0 });
+  }
+  for (const [x, z] of S.holes) addHole(x, z);
+}
+const buried = m => !(S.dug[m.i] > S.day) && (m.kind < 2 || digLevel() > 2);
+function showMounds() { for (const m of mounds) m.m.visible = P.x < 500 && Math.hypot(m.x - P.x, m.z - P.z) < 75 && buried(m) && !built.some(b => Math.hypot(b.x - m.x, b.z - m.z) < 1.8); }
+const nearMound = () => mounds.reduce((a, m) => { const d = Math.hypot(m.x - P.x, m.z - P.z); return m.m.visible && d < senseR() && d < (a?.d ?? 1e9) ? { m, d } : a; }, null)?.m;
+function relic() { const left = RELICS.map((_, i) => i).filter(i => !S.relics.includes(i)); if (!left.length) return false; const i = pick(left); S.relics.push(i); say(`Treasure found: ${RELICS[i]} (${S.relics.length} of ${RELICS.length})`); sfx.craft(); if (S.relics.length === RELICS.length) { say('You have every treasure on the island!'); give({ gold: 12 }); } return true; }
+function learn(n) { const was = digLevel(); S.dig += n; if (digLevel() > was) { sfx.dawn(); say(`Digging level ${digLevel()}. ${['', '', 'You notice mounds from further away', 'You can now spot buried crates', 'You dig faster and find better things', 'You are a master digger'][digLevel()]}.`); } }
+function finds(kind) {
+  const lv = digLevel(), o = {}, add = l => { const [k, n] = pick(l); o[k] = (o[k] || 0) + n; };
+  if (kind === 2) { o.gold = 2 + Math.floor(rand(2)); add([['copper', 4], ['arrow', 8], ['bandage', 3]]); }
+  if (kind === 1 || Math.random() < .35 + lv * .08) add([['copper', 2], ['bandage', 1], ['arrow', 4], ['coal', 3], ['wool', 1], ['cooked', 1]]);
+  if (kind < 2) add([['stone', 3], ['coal', 2], ['fibre', 3], ['wood', 2], ['hide', 1]]);
+  if (kind < 2 && Math.random() < .02 + lv * .04) o.gold = 1; return o;
+}
+function dig(m) {                                // one stroke of the shovel; m is a mound, or nothing for plain ground
+  const x = m ? m.x : P.x - Math.sin(P.face) * 1.05, z = m ? m.z : P.z - Math.cos(P.face) * 1.05, no = m ? '' : diggable(x, z) || (holes.some(q => Math.hypot(q.x - x, q.z - z) < 1.3) ? 'You have already dug here' : ''); if (no) return say(no);
+  if (!m && !(digAt && Math.hypot(digAt.x - x, digAt.z - z) < .8)) digAt = { x, z, work: 0 }; const d = m || digAt; d.work++; S.food = Math.max(0, S.food - .25);
+  sfx.dig(); puff(d.x, heightAt(d.x, d.z) + .15, d.z, heightAt(d.x, d.z) < 2.4 ? ['#c9ad80', '#a8906a'] : ['#6b533b', '#4d3b2a'], 12, { w: .4, up: 3.2, s: .09 }); if (d.work < digStrokes()) return;
+  addHole(d.x, d.z); S.holes = holes.map(q => [q.x, q.z]); digAt = null;
+  if (m) { S.dug[m.i] = S.day + 4; m.work = 0; m.m.visible = false; const first = !S.dig, lv = digLevel(); if (first || Math.random() < [.05, .15, .3][m.kind] + lv * .02) relic(); give(finds(m.kind)); learn(m.kind ? m.kind * 2 + 1 : 2); hudDirty = true; return; }
+  const r = Math.random(), lv = digLevel(); if (r < .01 + lv * .005 && relic()) return learn(2); if (r < .4 + lv * .08) { give(pick([{ stone: 1 }, { stone: 2 }, { fibre: 1 }, { coal: 1 }, { wood: 1 }])); learn(1); } else say('Nothing here');
+}
+const digLine = () => { const l = digLevel(), n = DIG_LV[l]; return `Digging level ${l}${n ? `, ${S.dig} of ${n} points to level ${l + 1}` : ', the highest'}. ${S.relics.length ? `Treasures (${S.relics.length} of ${RELICS.length}): ${S.relics.map(i => RELICS[i]).join(', ')}.` : 'No treasures found yet.'}`; };
+
 const FOOD = { fruit: { food: 14, water: 8 }, coconut: { food: 9, water: 26 }, water: { water: 24 }, cooked: { food: 45, hp: 8 }, stew: { food: 80, water: 30, hp: 25 }, bandage: { hp: 38 } }, EAT = Object.keys(FOOD);
 function eat(k) {
   if (!['play', 'bag'].includes(mode) || !has(k)) return; const f = FOOD[k]; if (k === 'bandage' && S.hp > 97) return say('You are not hurt');
@@ -1596,6 +1720,7 @@ function useSlot(i) {
 const RECIPES = [
   { group: 'Tools and weapons' },
   { id: 'spear', name: 'Spear', cost: { wood: 4, stone: 3, fibre: 2 }, item: 1, text: 'A good first weapon with a long reach' },
+  { id: 'shovel', name: 'Shovel', cost: { wood: 3, stone: 3, fibre: 2 }, item: 1, text: 'Digs up buried things. Look for mounds, or hold it and dig anywhere' },
   { id: 'pick', name: 'Pickaxe', cost: { wood: 3, stone: 5, fibre: 2 }, item: 1, text: 'Mines coal, copper and gold in the caves' },
   { id: 'sharp', name: 'Sharp axe', cost: { axe: 1, wood: 3, stone: 6, fibre: 2 }, item: 1, text: 'Chops almost twice as fast' },
   { id: 'bow', name: 'Bow', cost: { wood: 5, fibre: 6 }, item: 1, text: 'Hits from far away. Tap it in your backpack to use it' },
@@ -1637,7 +1762,7 @@ function craft(r) {
   if (r.up) { upgradeHouse(); drawCraft(); return; }
   if (r.build && P.car) return say('Get out of the car first');
   if (r.build) { close(); placing = { r, m: new THREE.Mesh(buildGeo[r.id], ghostMat) }; scene.add(placing.m); say(touching ? 'Aim, then tap the hammer to place it' : 'Click to place, Q to cancel'); touchUI(); return; }
-  pay(r.cost); sfx.craft(); if (r.tool) { S.has[r.id] = 1; if (r.id === 'vest' || r.id === 'mail') dress(); if (r.id === 'bag') { fitPack(); } } else { give({ [r.id]: r.many || 1 }); if (WEAPON[r.id] && r.id !== 'pick' && r.id !== 'bow') S.weapon = held.now = r.id; } hudDirty = true;
+  pay(r.cost); sfx.craft(); if (r.tool) { S.has[r.id] = 1; if (r.id === 'vest' || r.id === 'mail') dress(); if (r.id === 'bag') { fitPack(); dress(); } } else { give({ [r.id]: r.many || 1 }); if (WEAPON[r.id] && r.id !== 'pick' && r.id !== 'shovel' && r.id !== 'bow') S.weapon = held.now = r.id; } hudDirty = true;
   say(r.name + ' made'); drawCraft(); touchUI(); save();
 }
 function stepPlacing() {
@@ -1690,6 +1815,7 @@ function showBoat() { boatG.parts.forEach((m, i) => m.visible = i <= S.stage); }
 
 /* ---------- HUD and menus ---------- */
 const ICON = {
+  shovel: 'M16 2l6 6-1.500 1.500-2.200-2.200-7 7 2.200 2.200-5 5.200c-2 1-5 1-6.500.300C1 20 1.500 17 2.500 15.500l5-5 2.200 2.200 7-7-2.200-2.200z',
   gear: 'M10 1h4l.6 3 2 .9L19.300 3.300l2.800 2.800-1.700 2.600.9 2 3 .6v3l-3 .7-.9 2 1.700 2.600-2.800 2.800-2.700-1.700-2 .9-.6 3h-4l-.6-3-2-.9-2.700 1.700-2.800-2.800 1.700-2.600-.9-2-3-.7v-3l3-.6.9-2-1.700-2.600 2.800-2.800 2.700 1.600 2-.9zM12 8a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z', car: 'M3 11l3-6h9l4 6 3 1v5h-2a3 3 0 0 1-6 0h-4a3 3 0 0 1-6 0H2v-5zM7 7l-2 4h5V7zM12 7v4h4l-2-4zM7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', person: 'M12 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 22v-6c0-3 3-5 7-5s7 2 7 5v6z', talk: 'M3 4h18v12H11l-5 5v-5H3zM7 8v2h10V8zM7 11v2h7v-2z', camp: 'M12 3l10 18h-7l-3-6-3 6H2z', gate: 'M2 4h3v17H2zM19 4h3v17h-3zM5 7h14v2H5zM7 10h4v11H7zM12 10h5v11h-5z', bubble: 'M9 6a7 7 0 1 1 0 14A7 7 0 0 1 9 6zM18 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM6 11c1-2 2-2 4-2-2 1-3 2-3 4z', fish: 'M2 12c3-6 10-8 15-3l5-4v14l-5-4c-5 5-12 3-15-3zM7 10a1.300 1.300 0 1 0 .1 0z', mat: 'M2 15l5-7h15l-5 7zM2 16h15v3H2zM8 10l-2 3h3l2-3z',
   heart: 'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z', food: 'M14 3a7 7 0 0 1 4 12c-2 2-5 2-7 1l-4 4a2 2 0 1 1-3 1 2 2 0 1 1 1-3l4-4C6 9 9 3 14 3z', drop: 'M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z', bolt: 'M14 2 4 14h6l-1 8 11-13h-7z',
   wood: 'M4 8l12-5 4 4-1 5-12 6-4-4zM5 10l3 3v3l-3-3z', stone: 'M7 5l8-2 6 7-2 9-11 2-6-7z', fibre: 'M11 22C10 14 7 9 3 6c5 1 8 5 9 9 0-6 1-10 4-13-1 6-1 11-2 14 1-4 4-7 8-8-5 4-7 8-8 14z', fruit: 'M12 7c1-3 3-5 6-5 0 3-2 5-5 5 5-1 8 3 7 8s-5 8-8 7c-4 1-8-2-8-7s3-9 8-8z', coconut: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM8 8a1.6 1.6 0 1 0 .1 0zM13 7a1.6 1.6 0 1 0 .1 0zM11 12a1.6 1.6 0 1 0 .1 0z', meat: 'M9 4c6-3 13 1 12 8s-9 10-14 7c-5-2-4-8-1-9 2-1 1-4 3-6zM15 9a2 2 0 1 0 .1 0z',
@@ -1731,7 +1857,7 @@ function drawHud() {
   const mark = (k, col, tx, tz) => { const dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz); if (d < 4) return; const x = X(Math.atan2(-dx, -dz)); if (x == null) return; cx.save(); cx.globalAlpha = Math.max(.25, fade(x)); cx.translate(x - 8, 19); cx.scale(.68, .68); cx.fillStyle = col; cx.fill(pathCache[k] ||= new Path2D(ICON[k]), 'evenodd'); cx.restore(); };
   const inC = caveOf(P.x); if (inC) { mark('cave', '#e9f7ff', inC.exit.x, inC.exit.z); cx.globalAlpha = 1; return; }
   const nc = caves.reduce((a, b) => Math.hypot(a.ex - P.x, a.ez - P.z) < Math.hypot(b.ex - P.x, b.ez - P.z) ? a : b); mark('cave', '#d9c2ff', nc.ex, nc.ez);
-  const q = ponds.reduce((a, b) => Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b); mark('drop', '#6fd6f5', q.x, q.z); mark('boat', '#ffb52e', boat.x, boat.z); if (!S.looted) mark('chest', '#f6efdf', summit.x, summit.z); for (const f of folk) mark('person', !f.met || f.down ? '#ff7d8f' : needy(f) ? '#ffb52e' : f === folk[S.track] ? '#ffffff' : '#a9c4bd', f.x, f.z); { const b = built.find(b => b.k === 'car'); if (b) mark('car', '#ff9a58', b.x, b.z); } if (S.site) mark('camp', '#9be08a', S.site.x, S.site.z); const camp = built.find(b => b.k === 'shelter') || built.find(b => b.k === 'bed') || fires.filter(f => !f.theirs).at(-1); if (camp) mark('shelter', '#ff8a70', camp.x, camp.z);
+  const q = ponds.reduce((a, b) => Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b); mark('drop', '#6fd6f5', q.x, q.z); { const m = has('shovel') && nearMound(); if (m) mark('shovel', '#e8b878', m.x, m.z); } mark('boat', '#ffb52e', boat.x, boat.z); if (!S.looted) mark('chest', '#f6efdf', summit.x, summit.z); for (const f of folk) mark('person', !f.met || f.down ? '#ff7d8f' : needy(f) ? '#ffb52e' : f === folk[S.track] ? '#ffffff' : '#a9c4bd', f.x, f.z); { const b = built.find(b => b.k === 'car'); if (b) mark('car', '#ff9a58', b.x, b.z); } if (S.site) mark('camp', '#9be08a', S.site.x, S.site.z); const camp = built.find(b => b.k === 'shelter') || built.find(b => b.k === 'bed') || fires.filter(f => !f.theirs).at(-1); if (camp) mark('shelter', '#ff8a70', camp.x, camp.z);
   cx.globalAlpha = 1;
 }
 function drawCraft() {
@@ -1741,7 +1867,7 @@ function drawCraft() {
 let chest = null, sel = -1;
 function drawBag() {
   const s = S.pack[sel]; $('bagT').textContent = chest ? 'Chest' : 'Backpack'; $('bagP').textContent = chest ? 'Tap a stack to move it between your backpack and the chest.' : s ? NAMES[s.k] + '. Tap another space to move it there.' : 'Tap something to use, move or drop it. The top row is the one you see while playing.';
-  $('packG').innerHTML = S.pack.map((x, i) => slotHTML(x, i, !chest && i === sel)).join(''); $('chestW').hidden = !chest; if (chest) $('chestG').innerHTML = chest.items.map((x, i) => slotHTML(x, i)).join('');
+  $('bagD').textContent = has('shovel') || S.dig ? digLine() : ''; $('bagD').hidden = !!chest || !(has('shovel') || S.dig); $('packG').innerHTML = S.pack.map((x, i) => slotHTML(x, i, !chest && i === sel)).join(''); $('chestW').hidden = !chest; if (chest) $('chestG').innerHTML = chest.items.map((x, i) => slotHTML(x, i)).join('');
   $('bagUse').hidden = !!chest || !s || !FOOD[s.k]; $('bagDrop').hidden = !!chest || !s;
 }
 function shift(from, to, i) { const s = from[i]; if (!s) return; const left = stow(to, s.k, s.n); if (left === s.n && s.n) say('No space'); if (left) s.n = left; else from[i] = null; sfx.take(); hudDirty = true; drawBag(); }
@@ -1758,8 +1884,8 @@ function show(m) {
 const close = () => { show('play'); lock(); };
 function touchUI() { $('touch').hidden = !touching || mode !== 'play'; $('bTorch').hidden = !hasLight(); $('bTorch').classList.toggle('on', !!S.torch); $('bCancel').hidden = !placing; $('bCraft').hidden = !!placing; actIcon = ''; }
 let actIcon = ''; $('bJump').innerHTML = icon('jump'); $('bCraft').innerHTML = icon('hammer'); $('bTorch').innerHTML = icon('torch'); $('bCancel').innerHTML = icon('x'); $('pause').innerHTML = icon('pause'); $('bFolk').innerHTML = icon('person');
-function drawAct() { const k = placing ? 'hammer' : !target || target.kind === 'mob' ? weapon() || 'hand' : target.kind === 'res' && TYPES[target.o.type].tool ? (rocky(target.o.type) && has('pick') ? 'pick' : 'axe') : { fish: 'fish', cave: 'cave', leave: 'cave', door: 'shelter', furn: 'furnace', barrel: 'drop', drink: 'drop', cook: 'food', fuel: 'wood', sail: 'boat', boat: 'hammer', chest: 'chest', loot: 'chest', mend: 'hammer', prop: 'hammer', carfit: 'hammer', carfix: 'hammer', drive: 'car', exit: 'x', talk: 'talk', rest: 'bed' }[target.kind] || 'hand'; if (k !== actIcon) $('bAct').innerHTML = icon(actIcon = k); }
-function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold to repeat'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'craft'], ['Person', 'find anyone who has washed ashore'], ['Backpack', 'tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack'], ['C', 'craft'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+function drawAct() { const k = placing ? 'hammer' : !target || target.kind === 'mob' ? weapon() || 'hand' : target.kind === 'res' && TYPES[target.o.type].tool ? (rocky(target.o.type) && has('pick') ? 'pick' : 'axe') : { dig: 'shovel', fish: 'fish', cave: 'cave', leave: 'cave', door: 'shelter', furn: 'furnace', barrel: 'drop', drink: 'drop', cook: 'food', fuel: 'wood', sail: 'boat', boat: 'hammer', chest: 'chest', loot: 'chest', mend: 'hammer', prop: 'hammer', carfit: 'hammer', carfix: 'hammer', drive: 'car', exit: 'x', talk: 'talk', rest: 'bed' }[target.kind] || 'hand'; if (k !== actIcon) $('bAct').innerHTML = icon(actIcon = k); }
+function help() { $('help').innerHTML = (touching ? [['Left thumb', 'move, push to the edge to run'], ['Right thumb', 'drag to look around'], ['Big button', 'attack, gather, drink, build. Hold to repeat'], ['Arrow button', 'jump. Hold it while swimming to dive'], ['Hammer', 'craft'], ['Person', 'find anyone who has washed ashore'], ['Shovel', 'tap it in your backpack to hold it, then the big button digs anywhere'], ['Backpack', 'tap food to eat it, a weapon to hold it, materials to drop them']] : [['W A S D', 'move, Shift to run, Space to jump or dive'], ['Mouse', 'look, click or E to use and attack'], ['C', 'craft'], ['1 to 7', 'use that backpack space, or pick that weapon'], ['B', 'open backpack'], ['F', 'find your people'], ['Shovel', 'pick it from your backpack, then click to dig anywhere'], ['T', 'torch on or off']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 
 // character screen
 let lookBack = 'new', spin = 0;
@@ -1839,7 +1965,7 @@ const STAGES1 = [{ stone: 12 }, { wood: 20 }, { fibre: 10, hide: 2 }];
 function load(d) {
   d = upgrade(d); stopPlacing(); clearMobs(); chest = null; S = Object.assign(fresh(d.seed), JSON.parse(JSON.stringify(d))); fitPack(); buildWorld(S.seed); for (const [id, g] of d.gone || []) if (res[id]) { res[id].gone = g; place(res[id]); } for (const b of S.builds) addBuild({ ...b }); S.builds = []; giveBack(); for (const q of S.drops) addDrop(q.k, q.n, q.x, q.z).auto = q.auto; S.drops = [];
   P.car = null; if (!d.gone) { P.x = spawn.x; P.z = spawn.z; view.yaw = Math.atan2(spawn.x, spawn.z); } else { P.x = d.x; P.z = d.z; view.yaw = d.yaw || 0; } view.pitch = -.2; P.y = heightAt(P.x, P.z); P.face = view.yaw; P.vx = P.vz = P.vy = 0; P.ground = true; P.hurt = 0; P.swim = P.wasSwim = false; P.air = 100; P.top = -99; spawnLeft = d.spawnLeft || 0; spawnIn = 2; wasNight = isNight();
-  loadFolk(S.folk); dress(); held.now = weapon(); showBoat(); for (let i = 0; i < HERD; i++) { addBoar(0, i < 3); addBoar(1, i < 4); } addSeaLife(); hudDirty = true;
+  addMounds(); loadFolk(S.folk); dress(); held.now = weapon(); showBoat(); for (let i = 0; i < HERD; i++) { addBoar(0, i < 3); addBoar(1, i < 4); } addSeaLife(); hudDirty = true;
 }
 function startNew() { load(fresh(Math.floor(rand(1, 1e9)))); show('play'); save('deadtide-dawn'); save(); onIsland(); lock(); say(who ? `${who}, you made it to shore.` : 'You made it to shore.'); say('The sun is up. Gather what you can.'); }
 const resume = d => { load(d); show('play'); onIsland(); audioOn(); lock(); };
@@ -1966,7 +2092,7 @@ function loop(now) {
 }
 function boot(d) {
   const l = read('deadtide-look'); if (l?.look) { for (const k in LOOKS) if (Number.isInteger(l.look[k])) look[k] = clamp(l.look[k], 0, (LOOKS[k].opts || LOOKS[k].sw).length - 1); who = String(l.who || '').slice(0, 16); }
-  if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); window.deadtide = { wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
+  if (d?.save) { hotSave = d.save; } resize(); hotSave ? openTitle() : openLinked(); $('load').remove(); window.deadtide = { get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
   if (!window.__still) requestAnimationFrame(t => { last = t; loop(t); });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people'].includes(mode) ? { save: pack() } : {});
