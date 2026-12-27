@@ -45,14 +45,16 @@ svg.i{width:1em;height:1em;fill:currentColor;flex:none;display:block}
 #aim i u{display:block;height:100%;background:var(--mango)}
 #toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);width:min(440px,84vw);text-align:center;font-size:20px;font-weight:600;line-height:1.25}
 #toast p{margin:0 0 4px;animation:t 3.4s forwards}@keyframes t{0%{opacity:0;transform:translateY(8px)}8%,75%{opacity:1;transform:none}100%{opacity:0}}
+#pop{position:absolute;left:0;right:0;top:40%;text-align:center}#pop p{margin:0;font:700 30px "Stardos Stencil",Rockwell,serif;color:var(--mango);text-shadow:0 2px 10px #000;animation:p .9s forwards}@keyframes p{0%{opacity:0;transform:scale(1.5)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
 #keys{position:absolute;left:12px;bottom:74px;font-size:15px;color:var(--dim)}#keys b{color:var(--ink)}
 #touch button{position:absolute;pointer-events:auto;border-radius:50%;width:56px;height:56px;display:grid;place-items:center;font-size:26px;background:rgba(14,38,38,.62);border:2px solid rgba(246,239,223,.5)}
 #touch button:active,#touch .on{background:var(--mango);color:#1d2b28;border-color:var(--ink)}
 #touch #bAct{right:22px;bottom:34px;width:92px;height:92px;font-size:42px}
 #touch #bJump{right:126px;bottom:28px}#touch #bCraft{right:112px;bottom:98px}#touch #bTorch{right:40px;bottom:140px}#touch #bBag{right:110px;bottom:168px}
+#touch #bRoll{right:178px;bottom:84px}
 #touch #bCancel{right:112px;bottom:98px;background:var(--coral)}
 @media(max-aspect-ratio:1/1){#touch{position:absolute;inset:0 0 58px}}@media(max-width:600px) and (max-aspect-ratio:1/1){#aim{top:56%}}
-@media(min-width:700px) and (min-height:600px){#touch button{width:72px;height:72px;font-size:33px}#touch #bAct{width:122px;height:122px;font-size:56px;right:34px;bottom:44px}#touch #bJump{right:172px;bottom:36px}#touch #bCraft,#touch #bCancel{right:158px;bottom:128px}#touch #bTorch{right:66px;bottom:184px}#touch #bBag{right:150px;bottom:218px}
+@media(min-width:700px) and (min-height:600px){#touch button{width:72px;height:72px;font-size:33px}#touch #bAct{width:122px;height:122px;font-size:56px;right:34px;bottom:44px}#touch #bJump{right:172px;bottom:36px}#touch #bCraft,#touch #bCancel{right:158px;bottom:128px}#touch #bTorch{right:66px;bottom:184px}#touch #bBag{right:150px;bottom:218px}#touch #bRoll{right:244px;bottom:100px}
 #left{width:200px;left:18px}.stat{font-size:22px;margin-bottom:9px}.stat b{height:11px}#right{width:260px;right:18px}#clock{font-size:21px}#goal{font-size:19px}#aim{font-size:21px}#inv{width:min(calc(var(--n)*70px),calc(100vw - 24px))}#inv button{font-size:33px}#inv .mk small{font-size:14px}#keys{bottom:92px}}
 @media(min-width:700px) and (min-height:600px) and (max-aspect-ratio:1/1){#touch{inset:0 0 76px}}
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(246,239,223,.45);background:rgba(14,38,38,.25)}
@@ -106,7 +108,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 @media(max-aspect-ratio:1/1){#look{flex-direction:column}#look>div{width:100%;height:56%;padding:14px 18px;border-radius:16px 16px 0 0}#look .row{bottom:-14px;margin:14px -18px -14px;padding:10px 18px 14px}}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#1c4245}
 @media(max-height:480px){#left{width:210px}.stat{width:138px;margin-bottom:3px}h1{font-size:60px}#title p{margin:6px 0 12px}#toast{top:20%}}
-@media(prefers-reduced-motion:reduce){.stat.low,#toast p{animation:none}}
+@media(prefers-reduced-motion:reduce){.stat.low,#toast p{animation:none}#pop p{animation:fade .9s forwards}@keyframes fade{70%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
 <body>
@@ -123,11 +125,12 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
     <p id="trkL" hidden></p>
   </div>
   <div id="aim"><span id="aimT"></span><i id="aimB"><u></u></i></div>
+  <div id="pop" aria-live="polite"></div>
   <div id="toast" aria-live="polite"></div>
-  <div id="keys"><b>C</b> craft bar &nbsp; <b>Tab</b> all recipes &nbsp; <b>E</b> or click use &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
+  <div id="keys"><b>C</b> craft bar &nbsp; <b>Tab</b> all recipes &nbsp; <b>E</b> or click use &nbsp; <b>R</b> dodge &nbsp; <b>1</b>–<b>7</b> use item &nbsp; <b>B</b> backpack &nbsp; <b>F</b> people &nbsp; <b>T</b> torch &nbsp; <b>Shift</b> run &nbsp; <b>Esc</b> pause</div>
   <div id="touch" hidden>
     <div id="stick" hidden><i></i></div>
-    <button id="bAct" aria-label="Use or attack"></button><button id="bJump" aria-label="Jump"></button>
+    <button id="bAct" aria-label="Use or attack"></button><button id="bJump" aria-label="Jump"></button><button id="bRoll" aria-label="Dodge roll"></button>
     <button id="bCraft" aria-label="Craft"></button><button id="bBag" aria-label="Open backpack"></button><button id="bTorch" aria-label="Torch" hidden></button>
     <button id="bCancel" aria-label="Cancel building" hidden></button>
   </div>
@@ -176,8 +179,8 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 
 <section id="paused" class="screen dlg" hidden><div>
   <h2>Paused</h2>
-  <dl id="help"></dl>
-  <div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="relook">Change look</button><button class="go alt" id="mute">Sound: on</button><button class="go alt" id="restart">New game</button></div>
+  <dl id="help"></dl><p id="spd"></p>
+  <div class="row"><button class="go" id="resume">Resume</button><button class="go alt" id="relook">Change look</button><button class="go alt" id="mute">Sound: on</button><button class="go alt" id="music">Music: on</button><button class="go alt" id="restart">New game</button></div>
 </div></section>
 
 <section id="dead" class="screen dlg" hidden><div>
