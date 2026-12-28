@@ -122,6 +122,7 @@ function smoothNormals(b) {                    // one shared normal wherever cor
 }
 const hslOf = new Map();
 function guess(col) { let g = hslOf.get(col); if (g === undefined) { const h = new THREE.Color(col).getHSL({}, THREE.SRGBColorSpace); g = h.s < .13 ? STONE : h.h > .04 && h.h < .13 && h.s < .62 && h.l < .72 ? WOOD : CLOTH; hslOf.set(col, g); } return g; }
+const append = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); };   // never to.push(...from): an iPhone runs out of stack on a big model
 function mk(parts) {
   const P = [], N = [], C = [], T = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), size = V();
   parts.forEach(([g, col, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], soft, kind], idx) => {
@@ -130,8 +131,8 @@ function mk(parts) {
     for (let i = 0; i < src.count; i++) { const w = [src.getX(i) * s[0], src.getY(i) * s[1], src.getZ(i) * s[2]]; T.push((w[a1] + w[a2]) * su + idx * .37, w[L] * sv + idx * .23, kind); }
     m.compose(V(...p), q.setFromEuler(e.set(...r)), V(...s)); b.applyMatrix4(m);
     if (soft !== true) { b.computeVertexNormals(); if (soft === 2 || g.userData.lumpy) smoothNormals(b); }
-    c.set(col); P.push(...b.attributes.position.array); N.push(...b.attributes.normal.array);
-    if (g.userData.cols) C.push(...g.userData.cols); else for (let i = 0; i < b.attributes.position.count; i++) C.push(c.r, c.g, c.b);
+    c.set(col); append(P, b.attributes.position.array); append(N, b.attributes.normal.array);
+    if (g.userData.cols) append(C, g.userData.cols); else for (let i = 0; i < b.attributes.position.count; i++) C.push(c.r, c.g, c.b);
   });
   const o = new THREE.BufferGeometry();
   o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
