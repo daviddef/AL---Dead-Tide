@@ -3808,8 +3808,12 @@ const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, looks = new Map
 const input = {
   move() { let x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), z = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); if (stick.id != null) { x = stick.x; z = stick.y; } return [x, z]; },
   sprint: () => keys.ShiftLeft || keys.ShiftRight || stick.id != null && Math.hypot(stick.x, stick.y) > .93, jump: () => keys.Space || wantJump, diving: () => keys.Space || holdJump, acting: () => mouseAct || btnAct || keys.KeyE,
-  clear() { for (const k in keys) keys[k] = false; mouseAct = btnAct = wantJump = holdJump = false; P.charge = 0; P.held = false; stick.id = null; looks.clear(); $('stick').hidden = true; }
+  clear() { for (const k in keys) keys[k] = false; mouseAct = btnAct = wantJump = holdJump = false; P.charge = 0; P.held = false; parkStick(); looks.clear(); }
 };
+// The movement circle rests at the bottom left the whole time. It follows a thumb that lands elsewhere on the left side, then goes back.
+function parkStick() { stick.id = null; stick.x = stick.y = 0; const s = $('stick'); s.className = s.style.left = s.style.top = s.firstChild.style.transform = ''; }
+function pushStick(e) { let x = (e.clientX - stick.ox) / 52, y = (e.clientY - stick.oy) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; $('stick').firstChild.style.transform = `translate(${x * 42}px,${y * 42}px)`; }
+function grabStick(e) { const s = $('stick'), b = s.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, home = Math.hypot(e.clientX - cx, e.clientY - cy) < b.width / 2 + 10; Object.assign(stick, { id: e.pointerId, ox: home ? cx : e.clientX, oy: home ? cy : e.clientY }); s.className = 'held'; if (!home) { s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; } pushStick(e); }
 const turnBy = (dx, dy, k) => { view.yaw -= dx * k; view.pitch = clamp(view.pitch - dy * k, -1.15, .55); };
 function lock() { if (touching || !canLock || mode !== 'play' || navigator.userActivation?.isActive === false) return; try { const p = canvas.requestPointerLock(); p?.catch?.(e => { if (e.name !== 'AbortError' && e.name !== 'InvalidStateError') canLock = false; }); } catch (e) { canLock = false; } }
 document.addEventListener('pointerlockerror', () => canLock = false);
@@ -3818,14 +3822,15 @@ document.addEventListener('mousemove', e => { if (hadLock && mode === 'play') tu
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault(); if ((e.pointerType === 'touch') !== touching) { touching = e.pointerType === 'touch'; $('keys').hidden = touching; touchUI(); }
   if (mode === 'look' || mode === 'photo') { looks.set(e.pointerId, [e.clientX, e.clientY]); return; } if (mode !== 'play') return; audioOn();
-  if (touching) { if (e.clientX < innerWidth * .45 && stick.id == null) { Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); const s = $('stick'); s.hidden = false; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstChild.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); }
+  if (touching) { if (e.isPrimary) { parkStick(); looks.clear(); }          // the only finger down: forget any whose lift never arrived
+    if (e.clientX < innerWidth * .45 && stick.id == null) grabStick(e); else looks.set(e.pointerId, [e.clientX, e.clientY]); }
   else if (hadLock) mouseAct = e.button === 0; else { looks.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; lock(); }
 });
 addEventListener('pointermove', e => {
-  if (e.pointerId === stick.id) { let x = (e.clientX - stick.ox) / 52, y = (e.clientY - stick.oy) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; $('stick').firstChild.style.transform = `translate(${x * 42}px,${y * 42}px)`; return; }
+  if (e.pointerId === stick.id) return pushStick(e);
   const p = looks.get(e.pointerId); if (!p || hadLock) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (mode === 'photo' && looks.size > 1) { const o = [...looks].find(q => q[0] !== e.pointerId)[1]; ph.d = clamp(ph.d * Math.hypot(p[0] - o[0], p[1] - o[1]) / Math.max(20, Math.hypot(e.clientX - o[0], e.clientY - o[1])), 1.6, 26); looks.set(e.pointerId, [e.clientX, e.clientY]); return; } looks.set(e.pointerId, [e.clientX, e.clientY]); dragged += Math.abs(dx) + Math.abs(dy); if (mode === 'photo') { ph.yaw += dx * .006; ph.pitch = clamp(ph.pitch - dy * .005, -1.3, .35); } else if (mode === 'look') spin += dx * .012; else turnBy(dx, dy, touching ? .0062 : .005);
 });
-const lift = e => { if (e.pointerId === stick.id) { stick.id = null; $('stick').hidden = true; } if (looks.delete(e.pointerId) && !touching && !hadLock && dragged < 6 && mode === 'play') { if (!canLock) act(); } if (e.pointerType !== 'touch') mouseAct = false; };
+const lift = e => { if (e.pointerId === stick.id) parkStick(); if (looks.delete(e.pointerId) && !touching && !hadLock && dragged < 6 && mode === 'play') { if (!canLock) act(); } if (e.pointerType !== 'touch') mouseAct = false; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 $('bAct').addEventListener('pointerdown', e => { e.preventDefault(); btnAct = true; looks.set(e.pointerId, [e.clientX, e.clientY]); }); for (const n of ['pointerup', 'pointercancel']) $('bAct').addEventListener(n, () => btnAct = false);
 $('bJump').addEventListener('pointerdown', e => { e.preventDefault(); wantJump = holdJump = true; }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('bJump').addEventListener(n, () => holdJump = false);
