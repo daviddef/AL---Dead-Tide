@@ -259,8 +259,8 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;margin:14p
 <div id="load"><h2>Dead Tide</h2><p id="loadT" role="status">Loading the island…</p><div id="loadB" hidden><button class="go" id="loadR">Try again</button><button class="go alt" id="loadM">Open the start screen</button><p id="loadE"></p></div></div>
 <script>
 { // Says what went wrong if the game cannot start, instead of loading for ever. Saved islands are never touched here.
-  const el = id => document.getElementById(id), stuck = (text, why) => { if (!el('load')) return; el('loadT').textContent = text; el('loadB').hidden = false; if (why) el('loadE').textContent = 'Details: ' + String(why).slice(0, 300); };
-  addEventListener('error', e => stuck('The island could not open. Your saved island is safe.', e.message)); addEventListener('unhandledrejection', e => stuck('The island could not open. Your saved island is safe.', e.reason?.message || e.reason));
+  const el = id => document.getElementById(id), stuck = (text, why) => { if (!el('load')) return; el('loadT').textContent = text; el('loadB').hidden = false; if (why) el('loadE').textContent = 'Details: ' + String(why.message || why).slice(0, 200) + ' ' + String(why.stack || '').replace(/https?:[^\s)]*\//g, '').slice(0, 300); };
+  addEventListener('error', e => stuck('The island could not open. Your saved island is safe.', e.error || e.message)); addEventListener('unhandledrejection', e => stuck('The island could not open. Your saved island is safe.', e.reason));
   setTimeout(() => stuck('This is taking longer than usual.'), 15000);
   el('loadR').onclick = () => location.reload(); el('loadM').onclick = () => location.replace(location.pathname);
 }
