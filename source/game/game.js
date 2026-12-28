@@ -558,12 +558,12 @@ const TYPES = {
 };
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 function place(o, sc = o.s, tilt = 0) {
-  const k = o.l;
+  const k = o.l; if (!!o.gone !== !!o.was) { o.was = !!o.gone; stumpAt = null; if (o.gone && o.cut) mend(o); if (!o.gone) { const f = logs.find(q => q.o === o); if (f) dropLog(f); } }
   M4.compose(V(o.x, o.y, o.z), Q.setFromEuler(E.set(tilt, o.r, tilt * .6)), V(sc, sc, sc));
   k.meshes.forEach((m, i) => {
-    const on = !(o.gone && (o.type !== 'bush' || i === 1));
+    const on = !o.cut && !(o.gone && (o.type !== 'bush' || i === 1));
     m.setMatrixAt(o.i, on ? M4 : ZERO); m.instanceMatrix.needsUpdate = true;
-  });
+  }); if (o.cut) { o.cut.g.position.set(o.x, o.y, o.z); o.cut.g.quaternion.copy(Q); }
 }
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -575,7 +575,7 @@ function cull(dt) {
 }
 function buildWorld(seed) {
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.own) o.geometry.dispose(); });
-  world.clear(); grid.clear(); caves = []; fires = []; built = []; drops = []; noiseSeed = seed;
+  clearBreaks(); world.clear(); grid.clear(); caves = []; fires = []; built = []; drops = []; noiseSeed = seed;
   const R = rng(seed), ang = R() * 6.28;
   const at = (a, d) => ({ x: Math.cos(ang + a) * d, z: Math.sin(ang + a) * d });
   summit = { ...at(0, 52), y: 0 }; peaks = [{ ...summit, h: 44, r: 62 }, { ...at(.95, 78), h: 27, r: 42 }, { ...at(-1, 84), h: 31, r: 45 }, { ...at(2.6, 62), h: 17, r: 34 }];
@@ -1099,7 +1099,7 @@ function animate(r, sp, t, o = {}) {           // walk cycle shared by people
 function collide(o, r, mob) {
   let hit = null;
   near(o.x, o.z, 4, c => {
-    if (!c.rad || c.gone || (c.fall)) return;
+    if (!c.rad || c.gone && !c.stump || c.fall) return;
     const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), m = c.rad + r;
     if (d < m) { const k = d || .01; o.x = c.x + dx / k * m; o.z = c.z + dz / k * m; if (c.own) hit = c.own; if (c.home) o.homeHit = c.home; }
   }); hallPush(o, r);
@@ -1487,7 +1487,7 @@ function lead(f, on) { f.fol = on ? 1 : 0; f.at = f.spot = f.inn = null; f.seg =
 function setJob(f, j) { if (j === 'follow') return lead(f, 1); f.fol = 0; f.job = j; f.seg = f.goalR = null; f.work = 0; speak(f, f.mood < 14 ? 'sad' : f.trait); }
 function fell(o, x, z) {                       // take a tree, rock or bush for a survivor, with the same fall as yours
   const T = TYPES[o.type]; o.hp = T.hp; o.gone = S.day + T.back;
-  if (T.tool === 'axe' && !rocky(o.type)) { const g = new THREE.Group(), p = new THREE.Group(), l = Math.hypot(o.x - x, o.z - z) || 1; for (const n of T.meshes) g.add(mesh(geo[n], matFor(n))); g.scale.setScalar(o.s); g.rotation.y = o.r; p.position.set(o.x, o.y, o.z); p.add(g); scene.add(p); falling.push({ p, a: 0, v: .3, ax: V((o.z - z) / l, 0, -(o.x - x) / l), o }); } else puff(o.x, o.y + .5, o.z, '#8f8a86', 10, { w: .5 }); place(o); return T.give;
+  if (isTree(o)) bringDown(o, o.x - x, o.z - z); else if (rocky(o.type)) shatter(o); else puff(o.x, o.y + .5, o.z, '#8f8a86', 10, { w: .5 }); place(o); return T.give;
 }
 function putAway(f) {                          // unload into the nearest chest at your base; true once empty-handed
   const c = built.filter(b => b.k === 'chest' && far(b, campAt()) < 45).sort((a, b) => far(a, f) - far(b, f))[0]; if (!c) { if (!f.asked) { f.asked = 1; speak(f, 'chest'); } return null; } return c;
@@ -1508,7 +1508,7 @@ function hammer(f, dt, need) { f.v = 0; f.held = 'axe'; f.work = (f.work || 0) +
 function gather(f, kind, dt) {
   if (!f.goalR || f.goalR.gone || f.goalR.fall) { if ((f.seek = (f.seek || 0) - dt) > 0) { f.v = 0; return; } f.seek = 1; const c = campAt(); let b = null, bd = 1e9; for (const o of res) if (WANT[kind].includes(o.type) && !o.gone && !o.fall && o.x < 500 && far(o, c) < 95 && !folk.some(q => q !== f && q.goalR === o)) { const d = far(o, f) + far(o, c) * .5; if (d < bd) { bd = d; b = o; } } f.goalR = b; f.work = 0; if (!b) return; }
   const o = f.goalR, T = TYPES[o.type]; if (!walk(f, o.x, o.z, dt, 2.6, (o.rad || .2) + .85)) return; f.face = turn(f.face, Math.atan2(f.x - o.x, f.z - o.z), .2);
-  if (hammer(f, dt, T.tool ? 5.5 : 1.8)) { const g = fell(o, f.x, f.z); for (const k in g) f.bag[k] = (f.bag[k] || 0) + g[k]; f.goalR = null; } else if (f.swing > .97) { o.wob = .25; if (far(f, P) < 28) puff(o.x, o.y + 1, o.z, T.tool && !rocky(o.type) ? '#c99f68' : '#8f8a86', 3); }
+  if (hammer(f, dt, T.tool ? 5.5 : 1.8)) { const g = fell(o, f.x, f.z); for (const k in g) f.bag[k] = (f.bag[k] || 0) + g[k]; f.goalR = null; } else if (f.swing > .97) { o.wob = .25; if (T.tool && f.cool > .6 && far(f, P) < 45 && f.nick !== Math.round(f.work / .7)) { f.nick = Math.round(f.work / .7); chipsFrom(o, f.x, f.z, 2); wound(o, f.x, f.z, f.work / 5.5); } if (far(f, P) < 28) puff(o.x, o.y + 1, o.z, T.tool && !rocky(o.type) ? '#c99f68' : '#8f8a86', 3); }
 }
 function workHome(f, dt) {                     // own hut first, then a fire, then the wall
   if (!built.includes(f.hut)) {
@@ -2254,9 +2254,10 @@ function strike(t, h = 0) {
   if (hit && h && S.has.tide && !P.ride && partOf(held.now) !== 'chain') tideWave();
   if (hit) { P.kick = h ? 1 : fin ? .7 : .4; if (!calm) shake = Math.max(shake, h ? .2 : fin ? .12 : .06); if (h) play('land', null, 1.1, .8); if (ctr) { P.counter = 0; pop('Counter'); } }
   if (hit || t?.kind !== 'res' || t.o.gone) return; const o = t.o, T = TYPES[o.type]; if (T.pick && !has('pick')) { play('rock', null, 2); return say('You need a pickaxe to mine this'); } o.hp -= rocky(o.type) && has('pick') ? 2 : T.tool ? (has('sharp') ? 3 : has('axe') ? 1.7 : 1) : 1; if (T.tool || T.pick) o.hp -= (rocky(o.type) && has('pick') ? 2 : has('sharp') ? 3 : has('axe') ? 1.7 : 1) * ((1 + .1 * (level('chop') - 1)) * (perk('chop', 5, 0) ? 2 : 1) - 1); o.wob = .3;
-  const stone = rocky(o.type), y = o.y + (T.tool && !stone ? 1.1 : .5); puff(lerp(P.x, o.x, .7), y, lerp(P.z, o.z, .7), T.pick ? { coal: ['#25252c', '#6b666c'], copper: ['#e07a3a', '#3fa58c'], gold: ['#ffcf33', '#fff0a0'] }[o.type] : stone ? ['#b4b0ab', '#7a767c'] : T.tool ? ['#d0a470', '#8a6440'] : ['#6cb23c', '#c6b34a'], 8); if (T.tool) stone ? sfx.stone(o) : sfx.chop(o); else play('leaves', o, 1.2);
+  const stone = rocky(o.type), y = o.y + (T.tool && !stone ? 1.1 : .5); puff(lerp(P.x, o.x, .7), y, lerp(P.z, o.z, .7), T.pick ? { coal: ['#25252c', '#6b666c'], copper: ['#e07a3a', '#3fa58c'], gold: ['#ffcf33', '#fff0a0'] }[o.type] : stone ? ['#b4b0ab', '#7a767c'] : T.tool ? ['#d0a470', '#8a6440'] : ['#6cb23c', '#c6b34a'], T.tool ? 5 : 8, T.tool ? { s: .05 } : {}); if (T.tool) stone ? sfx.stone(o) : sfx.chop(o); else play('leaves', o, 1.2);
+  if (T.tool) { chipsFrom(o, P.x, P.z, stone ? 3 : 4); if (o.hp > 0) wound(o, P.x, P.z, 1 - o.hp / T.hp); }
   if (o.hp > 0) return; o.hp = T.hp; o.gone = S.day + T.back; if (stone) play('crumble', o); else if (T.tool) play('crack', o);
-  if (T.tool && !stone) { const f = new THREE.Group(); for (const n of T.meshes) f.add(mesh(geo[n], matFor(n))); f.position.set(o.x, o.y, o.z); f.scale.setScalar(o.s); f.rotation.order = 'YXZ'; const p = new THREE.Group(); p.position.copy(f.position); f.position.set(0, 0, 0); f.rotation.y = o.r; p.add(f); scene.add(p); falling.push({ p, a: 0, v: .3, ax: V(-Math.cos(P.face), 0, Math.sin(P.face)).normalize(), o }); } else if (stone) puff(o.x, o.y + .5, o.z, '#8f8a86', 16, { w: .6, s: .16 });
+  if (isTree(o)) bringDown(o, o.x - P.x, o.z - P.z); else if (stone) shatter(o);
   place(o); give(spoils(T));
 }
 function rest(bed) {
@@ -2403,6 +2404,7 @@ function stepPlacing() {
 function finishPlace() { const p = placing; if (!p.ok) return say(inHall ? 'Not inside this old building' : 'No room to build here'); pay(p.r.cost); gain('build', p.r.id === 'wall' || p.r.id === 'spikes' ? 1 : 3); noteMade(p.r.id); hudDirty = true; addBuild({ k: p.r.id, x: p.x, z: p.z, ry: p.ry, fuel: p.r.id === 'fire' ? 250 : 0, n: p.r.id === 'barrel' ? 6 : 0, open: p.r.id === 'shelter' }); sfx.build(p); if (p.r.id === 'fire') play('ignite', p, 1, 1, .6); puff(p.x, p.y + .5, p.z, '#d8c566', 14, { w: .8 }); if (p.r.id === 'wall' && can(p.r.cost) || p.r.id === 'spikes' && can(p.r.cost)) return; stopPlacing(); save(); }
 function stopPlacing() { if (!placing) return; scene.remove(placing.m); placing = null; hudDirty = true; touchUI(); }
 function addBuild(b) {
+  stumpAt = null; for (const f of [...logs]) if (logGap(f, b.x, b.z)[0] < (b.k === 'shelter' ? 4 : 1.6)) dropLog(f);
   const T = BUILD[b.k], home = b.k === 'shelter'; if (home) { clearRes(b.x, b.z, 3.4); flatten(b.x, b.z, 3.9, 7.5); } else if (b.k === 'hut') { clearRes(b.x, b.z, 2.5); flatten(b.x, b.z, 2.5, 2.6); } b.y = heightAt(b.x, b.z); b.max = (home ? LEVELS[b.lvl || 0].door : T.hp) * (b.theirs ? 1 : solid2()); if (!Number.isFinite(b.hp) || b.hp > b.max) b.hp = b.max;
   if (home) { houseModel(b); if (!b.theirs) hangOn(b); } else if (b.k === 'car') carModel(b); else b.m = b.k === 'wall' ? new THREE.Object3D() : mesh(buildGeo[b.k + '0'] || buildGeo[b.k], b.k === 'hut' ? vcIn : vc); if (b.k === 'wall') wallsDirty = true;
   if (b.k === 'ballista') { b.head = new THREE.Group(); b.head.rotation.order = 'YXZ'; b.head.position.y = 1.12; b.bolt = mesh(boltGeo); b.bolt.position.set(0, .12, -.15); b.head.add(mesh(ballHead), b.bolt); b.m.add(b.head); } if (b.k === 'bell') { b.head = mesh(bellHead); b.head.position.y = 2.2; b.m.add(b.head); }
@@ -2432,11 +2434,11 @@ function smash(b, d) {                          // a brute swinging at the house
   const was = b.frame; b.frame -= d; b.jolt = .35; play('smash', b); puff(b.x + rand(-2, 2), b.y + 1.3, b.z + rand(-2, 2), ['#8b6b4a', '#a08262', '#6f543b'], 14, { w: .9, s: .14 }); if (!calm && Math.hypot(P.x - b.x, P.z - b.z) < 9) shake = .3; lean(b);
   if (was > frameOf(b) * .95) say('A brute is smashing your house!'); else if (was > frameOf(b) * .4 && b.frame <= frameOf(b) * .4) say('The house is about to fall. Get out!'); if (b.frame > 0) return;
   const inside = insideOf(b, P.x, P.z); world.remove(b.m); b.discs.forEach(gridDel); b.gate.forEach(gridDel); built.splice(built.indexOf(b), 1); for (let i = 0; i < 4; i++) puff(b.x + rand(-2, 2), b.y + 1, b.z + rand(-2, 2), ['#8b6b4a', '#a3633f', '#7b8583', '#6f543b'], 16, { w: 1.2, s: .2, up: 5 }); play('collapse', b);
-  addDrop('wood', 8, b.x, b.z); say('Your house has been destroyed'); if (inside) { S.hp -= 18; P.hurt = 1; sfx.hurt(); cause = `The house fell on ${who || 'you'}`; } save();
+  addDrop('wood', 8, b.x, b.z); splinter(b.x, b.y + 1.4, b.z, 40, 2.4); say('Your house has been destroyed'); if (inside) { S.hp -= 18; P.hurt = 1; sfx.hurt(); cause = `The house fell on ${who || 'you'}`; } save();
 }
 let wallsDirty = true; const wallI = new THREE.InstancedMesh(buildGeo.wall, vc, 200); wallI.castShadow = wallI.receiveShadow = true; wallI.frustumCulled = false; scene.add(wallI);
 function drawWalls() { if (!wallsDirty) return; wallsDirty = false; let i = 0; for (const b of built) if (b.k === 'wall' && i < 200) { b.m.updateMatrix(); wallI.setMatrixAt(i++, b.m.matrix); } wallI.count = i; wallI.instanceMatrix.needsUpdate = true; }
-function hurtBuild(b, d) { if (b.k === 'car') return dentCar(b, d); if (b.k === 'wall') wallsDirty = true; b.hp -= d; if (b.k === 'shelter') { play('knock', b); const [x, z] = outOf(b, 0, SHACK.D); puff(x, b.y + 1, z, '#74937a', 6); if (b.hp <= 0) { b.hp = 0; setDoor(b, true); play('smash', b); say('They broke down your door!'); } return; } b.shake = .2; play('knock', b); puff(b.x, b.y + 1, b.z, '#c99f68', 6); if (b.hp <= 0) { world.remove(b.m); b.discs.forEach(gridDel); b.gate?.forEach(gridDel); built.splice(built.indexOf(b), 1); if (b.k === 'hut') say(`${folk.find(f => f.hut === b)?.name || 'Someone'}'s hut has been destroyed`); puff(b.x, b.y + .8, b.z, ['#a17a4e', '#d0ab78'], 20, { w: .8, s: .15 }); play('smash', b); } }
+function hurtBuild(b, d) { if (b.k === 'car') return dentCar(b, d); if (b.k === 'wall') wallsDirty = true; b.hp -= d; if (b.k === 'shelter') { play('knock', b); const [x, z] = outOf(b, 0, SHACK.D); puff(x, b.y + 1, z, '#74937a', 6); if (b.hp <= 0) { b.hp = 0; setDoor(b, true); play('smash', b); say('They broke down your door!'); } return; } b.shake = .2; play('knock', b); puff(b.x, b.y + 1, b.z, '#c99f68', 6); splinter(b.x, b.y + .9, b.z, b.hp <= 0 ? 14 : 2); if (b.hp <= 0) { world.remove(b.m); b.discs.forEach(gridDel); b.gate?.forEach(gridDel); built.splice(built.indexOf(b), 1); if (b.k === 'hut') say(`${folk.find(f => f.hut === b)?.name || 'Someone'}'s hut has been destroyed`); puff(b.x, b.y + .8, b.z, ['#a17a4e', '#d0ab78'], 20, { w: .8, s: .15 }); play('smash', b); } }
 function showBoat() { boatG.parts.forEach((m, i) => m.visible = i <= S.stage); }
 
 /* ---------- HUD and menus ---------- */
@@ -2674,7 +2676,7 @@ function footIn(h, lx, lz, y, g) {              // the highest floor or step thi
 }
 const sideOf = (h, d, lx, lz) => h.round ? [lx * Math.cos(d.a) - lz * Math.sin(d.a), lx * Math.sin(d.a) + lz * Math.cos(d.a) - h.w] : d.s < 2 ? [lx, (d.s ? -lz : lz) - h.d] : [lz, (d.s === 3 ? -lx : lx) - h.w];   // along the wall, and out from it
 const atSide = (h, d, u, v) => h.round ? [u * Math.cos(d.a) + (v + h.w) * Math.sin(d.a), -u * Math.sin(d.a) + (v + h.w) * Math.cos(d.a)] : d.s < 2 ? [u, (d.s ? -1 : 1) * (h.d + v)] : [(d.s === 3 ? -1 : 1) * (h.w + v), u];
-function footAt(x, z, y) { const g = heightAt(x, z); if (x > 500) return g; let b = g; for (const h of hallsAt(x, z)) if (!h.solid && Math.abs(x - h.x) < h.lim + 5 && Math.abs(z - h.z) < h.lim + 5) { const [lx, lz] = localTo(h, x, z); b = Math.max(b, footIn(h, lx, lz, y, g)); } return b; }
+function footAt(x, z, y) { const g = heightAt(x, z); if (x > 500) return g; let b = logs.length ? Math.max(g, logTop(x, z, y)) : g; for (const h of hallsAt(x, z)) if (!h.solid && Math.abs(x - h.x) < h.lim + 5 && Math.abs(z - h.z) < h.lim + 5) { const [lx, lz] = localTo(h, x, z); b = Math.max(b, footIn(h, lx, lz, y, g)); } return b; }
 const inside = (h, x, z, pad = 0) => { const [a, b] = localTo(h, x, z); return h.round ? Math.hypot(a, b) < h.w + pad : Math.abs(a) < h.w + pad && Math.abs(b) < h.d + pad; };
 const hallOf = (x, z, y, roof) => x > 500 ? null : hallsAt(x, z).find(h => !h.solid && y > h.y - .5 && y < h.top + (roof ? 1.5 : -.4) && inside(h, x, z)) || null;
 const openDoor = d => !d.shut || !d.shut();
@@ -3803,6 +3805,141 @@ function stepStorm(dt, { on, inC, B }) {         // it swims through the ground 
 function bossTip() { const k = king; return k.st === 'rise' ? `${foe().king.split(' ').at(-1)} rises` : k.open > 0 ? { queen: 'Hit the glowing eggs!', titan: 'Hit the burning core!', storm: 'Hit the head!' }[k.kind] : { aim: 'Get out of the way!', charge: 'Get out of the way!', fists: 'Roll clear!', rear: 'Roll clear!', stomp: 'Jump the ring!', call: 'Keep moving!' }[k.st] || ''; }
 const bossAim = reach => { const k = king; if (!k?.kind || ['rise', 'die', 'leave'].includes(k.st)) return null; const h = k.part.heart, d = far(h, P) - h.r, l = far(h, P) || 1, f = Math.max(((h.x - P.x) * -Math.sin(view.yaw) + (h.z - P.z) * -Math.cos(view.yaw)) / l, ((h.x - P.x) * -Math.sin(P.face) + (h.z - P.z) * -Math.cos(P.face)) / l); return d < reach + .9 && f > .1 ? { o: h, x: h.x, z: h.z, kind: 'mob', label: k.open > 0 ? 'Strike now' : `Hit the ${BOSS[k.kind].name}`, bar: k.hp / k.max, noRing: 1 } : null; };
 
+/* ---------- breaking things: cuts, stumps, fallen trees, cracked rock and what lies about afterwards ---------- */
+// Heights are in the tree's own size. A cut is a V in the trunk: nearly flat below, sloping above.
+const CUT = { palm: { y: .7, up: 5.7, soft: .4 }, palmB: { y: .7, up: 6.6, soft: .4 }, tree: { y: .74, up: 4.2, soft: .6, core: .36 }, tall: { y: .82, up: 6.6, soft: .8, core: .5 } }, CUT_LO = .13, CUT_HI = .3, FELLED = .8;
+const isTree = o => !!CUT[o.type];
+let cutKit = {}, stumps = new Map(), stumpAt = null, logs = [], hurtList = [];
+const hash1 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+function slice(g, y, above) {                    // the part of a shape above or below a height, and the outline where it was cut
+  const names = ['position', 'normal', 'color', 'tx'], src = names.map(n => g.attributes[n].array), out = names.map(() => []), rim = [], n = src[0].length / 9, at = (t, k) => src.map(a => [a[t * 9 + k * 3], a[t * 9 + k * 3 + 1], a[t * 9 + k * 3 + 2]]), side = v => above ? v[0][1] - y : y - v[0][1];
+  for (let t = 0; t < n; t++) {
+    const tri = [at(t, 0), at(t, 1), at(t, 2)], d = tri.map(side), poly = [], cutP = []; if (d.every(v => v < 0)) continue;
+    for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (d[i] >= 0) poly.push(tri[i]); if (d[i] >= 0 !== d[j] >= 0) { const k = d[i] / (d[i] - d[j]), p = tri[i].map((a, q) => a.map((v, w) => q === 3 && w === 2 ? v : lerp(v, tri[j][q][w], k))); poly.push(p); cutP.push(p); } }
+    if (cutP.length === 2) rim.push(cutP); for (let i = 1; i + 1 < poly.length; i++) for (const p of [poly[0], poly[i], poly[i + 1]]) p.forEach((a, q) => { out[q].push(a[0], a[1], a[2]); });
+  }
+  return { out, rim };
+}
+const shapeOf = out => { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color', 'tx'].forEach((n, i) => g.setAttribute(n, new THREE.Float32BufferAttribute(out[i], 3))); return g; };
+const SIDES = 32;
+function outline(rim) {                          // how thick the trunk is in each direction at a cut
+  let x = 0, z = 0, n = 0; const c = [0, 0, 0]; for (const s of rim) for (const p of s) { x += p[0][0]; z += p[0][2]; n++; for (let i = 0; i < 3; i++) c[i] += p[2][i]; } x /= n; z /= n;
+  const r = Array.from({ length: SIDES }, (_, i) => { const a = i / SIDES * TAU, ux = Math.cos(a), uz = Math.sin(a); let b = .05; for (const [p, q] of rim) { const px = p[0][0] - x, pz = p[0][2] - z, ex = q[0][0] - p[0][0], ez = q[0][2] - p[0][2], D = ux * ez - uz * ex; if (Math.abs(D) < 1e-9) continue; const t = (px * ez - pz * ex) / D, k = (px * uz - pz * ux) / D; if (k >= -.001 && k <= 1.001 && t > b) b = t; } return b; });
+  return { x, z, r, c: c.map(v => v / n) };
+}
+function kitOf(type) {
+  if (cutKit[type]) return cutKit[type]; const T = CUT[type], g = geo[TYPES[type].meshes[0]], lo = slice(g, T.y - CUT_LO, false), hi = slice(g, T.y + CUT_HI, true);
+  return cutKit[type] = { T, lo, hi, a: outline(lo.rim), b: outline(hi.rim), loG: null, hiG: null };
+}
+// The piece of trunk that carries the cuts. part 0 is the whole piece, -1 the half on the stump, 1 the half on the tree that fell.
+const CCb = new THREE.Color(), PALE = ['#dab47e', '#d2aa70', '#dfbd89', '#cba268'];
+function notched(type, cuts, part = 0) {
+  const k = kitOf(type), { T, a, b } = k, P1 = [], N = [], C = [], X = [], y0 = T.y - CUT_LO, y1 = T.y + CUT_HI, hs = [y0, y0 + .04, T.y - .06, T.y - .03, T.y, T.y + .035, T.y + .08, T.y + .13, T.y + .18, T.y + .23, T.y + .27, y1].filter(y => part < 0 ? y <= T.y : part > 0 ? y >= T.y : true);
+  const row = y => { const t = (y - y0) / (y1 - y0), cx = lerp(a.x, b.x, t), cz = lerp(a.z, b.z, t); return Array.from({ length: SIDES }, (_, i) => {
+    const an = i / SIDES * TAU, R = lerp(a.r[i], b.r[i], t); let x = Math.cos(an) * R, z = Math.sin(an) * R, cut = 0;
+    cuts.forEach(({ q, d }, w) => { const c = q / 8 * TAU, ux = Math.cos(c), uz = Math.sin(c), face = lerp(a.r[q * SIDES / 8], b.r[q * SIDES / 8], t), dy = y - T.y, prof = dy < 0 ? 1 + dy / (CUT_LO * .62) : 1 - dy / (CUT_HI * .95 * Math.min(1, .45 + d * 1.4)); if (prof <= 0) return; const lim = face - d * prof + (hash1(i + w * 7, Math.round(y * 97)) - .5) * .035 * Math.min(1, d * 6), u = x * ux + z * uz; if (u > lim) { x -= ux * (u - lim); z -= uz * (u - lim); cut = 1; } });
+    return { p: [cx + x, y, cz + z], n: [Math.cos(an), 0, Math.sin(an)], cut }; }); };
+  const rows = hs.map(row), e1 = V(), e2 = V(), bark = lerp3(a.c, b.c), tri = (A, B, D, wood, shade) => {
+    const flat = wood != null; if (flat) { e1.set(B.p[0] - A.p[0], B.p[1] - A.p[1], B.p[2] - A.p[2]); e2.set(D.p[0] - A.p[0], D.p[1] - A.p[1], D.p[2] - A.p[2]); e1.cross(e2).normalize(); CCb.set(PALE[wood % 4]).multiplyScalar(shade); }
+    for (const v of [A, B, D]) { P1.push(v.p[0], v.p[1], v.p[2]); if (flat) { N.push(e1.x, e1.y, e1.z); C.push(CCb.r, CCb.g, CCb.b); X.push((v.p[0] - v.p[2]) * 1.6, v.p[1] * 1.2, WOOD); } else { N.push(v.n[0], v.n[1], v.n[2]); C.push(bark[0], bark[1], bark[2]); X.push((v.p[0] + v.p[2]) * .55, v.p[1] * .3, BARK); } } };
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < SIDES; i++) { const n = (i + 1) % SIDES, A = rows[j][i], B = rows[j][n], D = rows[j + 1][n], F = rows[j + 1][i], w = Math.floor(hash1(i, j) * 4), sh = hs[j] < T.y ? .95 : .82; tri(A, F, D, A.cut + F.cut + D.cut > 1 ? w : null, sh); tri(A, D, B, A.cut + D.cut + B.cut > 1 ? w : null, sh); }
+  if (part) {                                    // the torn end: rings of growth, and splinters where the last wood gave way
+    const e = rows[part < 0 ? rows.length - 1 : 0], c = [0, 0]; for (const v of e) { c[0] += v.p[0] / SIDES; c[1] += v.p[2] / SIDES; } const ring = (f, i) => { const v = e[i]; return { p: [lerp(c[0], v.p[0], f), T.y + (f < 1 ? (hash1(i, f * 9) - .4) * .05 * (v.cut ? .3 : 1) : 0), lerp(c[1], v.p[2], f)] }; }, fs = [0, .3, .55, .78, 1];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < SIDES; i++) { const n = (i + 1) % SIDES, A = ring(fs[j], i), B = ring(fs[j], n), D = ring(fs[j + 1], n), F = ring(fs[j + 1], i), w = j % 2 ? 1 : 2, q = j === 3 ? .8 : 1; if (part < 0) { tri(A, D, F, w, q); if (j) tri(A, B, D, w, q); } else { tri(A, F, D, w, q); if (j) tri(A, D, B, w, q); } }
+    for (let i = 0; i < SIDES; i++) { const v = e[i]; if (v.cut || hash1(i, 5) < .35) continue; const f = .55 + hash1(i, 6) * .4, x = lerp(c[0], v.p[0], f), z = lerp(c[1], v.p[2], f), h = (.05 + hash1(i, part + 8) * .15) * -part, r = .016 + hash1(i, 9) * .014, pt = q => ({ p: [x + Math.cos(q) * r, T.y - .02 * -part, z + Math.sin(q) * r] }), top = { p: [x + (hash1(i, 3) - .5) * .03, T.y + h, z] }; for (let q = 0; q < 3; q++) { const A = pt(q * 2.09), B = pt((q + 1) * 2.09); part < 0 ? tri(A, top, B, i, .95) : tri(A, B, top, i, .95); } }
+  }
+  return shapeOf([P1, N, C, X]);
+}
+const lerp3 = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+const eighth = (o, x, z) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.r), s = Math.sin(o.r); return ((Math.round(Math.atan2(dx * s + dz * c, dx * c - dz * s) / TAU * 8) % 8) + 8) % 8; };
+const deep = (o, part) => { const k = kitOf(o.type); return (k.a.r.reduce((a, b) => a + b) / SIDES) * 2 * part; };
+
+/* something is hit but still stands: it gets a shape of its own, which shows every blow */
+function wound(o, x, z, part) {
+  if (!isTree(o) && !rocky(o.type) || o.gone) return; const T = TYPES[o.type];
+  if (!o.cut) {
+    if (hurtList.length > 22) { let f = null, d = 0; for (const q of hurtList) { const e = Math.hypot(q.x - P.x, q.z - P.z); if (e > d) { d = e; f = q; } } mend(f); }
+    const g = new THREE.Group(); o.cut = { g, cuts: [], cracks: [], part: 0 }; g.scale.setScalar(o.s); hurtList.push(o); world.add(g);
+    if (isTree(o)) { const k = kitOf(o.type); k.loG ||= shapeOf(k.lo.out); k.hiG ||= shapeOf(k.hi.out); g.add(mesh(k.loG), mesh(k.hiG), mesh(geo[T.meshes[1]], matFor(T.meshes[1]))); }
+    else { const q = geo[T.meshes[0]].clone(); o.cut.base = q; g.add(mesh(q)); }
+  }
+  const c = o.cut; c.part = Math.max(c.part, part);
+  if (isTree(o)) { const q = eighth(o, x, z), gap = w => Math.min((w.q - q + 8) % 8, (q - w.q + 8) % 8); let w = c.cuts.find(w => gap(w) < 2); if (!w) { if (c.cuts.length > 2) w = c.cuts[0]; else c.cuts.push(w = { q, d: 0 }); } const used = c.cuts.reduce((s, v) => s + (v === w ? 0 : v.d), 0); w.d = Math.max(w.d + .03, deep(o, .1 + part * .66) - used * .8); const m = mesh(notched(o.type, c.cuts)); if (c.band) { c.g.remove(c.band); c.band.geometry.dispose(); } c.g.add(c.band = m); }
+  else crackRock(o, x, z);
+  place(o);
+}
+function mend(o) { const c = o.cut; if (!c) return; o.cut = null; hurtList = hurtList.filter(q => q !== o); world.remove(c.g); c.band?.geometry.dispose(); c.base?.dispose(); c.lines?.geometry.dispose(); if (!o.gone) place(o); }
+
+/* rock: each blow knocks a flat face off it and sends cracks across what is left */
+function crackRock(o, x, z) {
+  const c = o.cut, g = c.base, p = g.attributes.position, col = g.attributes.color, dx = x - o.x, dz = z - o.z, l = Math.hypot(dx, dz) || 1, C1 = Math.cos(o.r), S1 = Math.sin(o.r), j = () => rand(-.45, .45), n = V((dx * C1 - dz * S1) / l + j(), .35 + rand(.6), (dx * S1 + dz * C1) / l + j()).normalize(), v = V();
+  let far1 = -9; for (let i = 0; i < p.count; i++) far1 = Math.max(far1, v.fromBufferAttribute(p, i).dot(n)); const d = far1 - rand(.17, .27); c.faces ||= []; const face = c.faces.push(n) - 1; c.of ||= new Int16Array(p.count).fill(-1);
+  for (let i = 0; i < p.count; i++) { const q = v.fromBufferAttribute(p, i).dot(n) - d; if (q > 0) { v.addScaledVector(n, -q * .95); p.setXYZ(i, v.x, v.y, v.z); const f = c.of[i] < 0 ? 1.34 : 1.02; c.of[i] = face; col.setXYZ(i, Math.min(1, col.getX(i) * f + .02), Math.min(1, col.getY(i) * f + .02), Math.min(1, col.getZ(i) * f + .02)); } }
+  p.needsUpdate = col.needsUpdate = true; g.computeVertexNormals(); smoothNormals(g); for (let i = 0; i < p.count; i += 3) if (c.of[i] >= 0 && c.of[i] === c.of[i + 1] && c.of[i] === c.of[i + 2]) for (let q = i; q < i + 3; q++) g.attributes.normal.setXYZ(q, ...c.faces[c.of[i]].toArray()); g.attributes.normal.needsUpdate = true; g.computeBoundingSphere();
+  const mid = V(0, .3, 0), start = n.clone().multiplyScalar(d).sub(mid); start.y = Math.max(start.y, .3); start.normalize(); for (let b = 0; b < 4; b++) { let a = b * 1.6 + rand(1.2), q = start.clone(); const line = [q.clone()], side = V(0, 1, 0).cross(q).normalize(), up = q.clone().cross(side), N1 = 5 + Math.floor(rand(7)); for (let i = 0; i < N1; i++) { a += rand(-.95, .95); q = q.clone().addScaledVector(side, Math.cos(a) * .1).addScaledVector(up, Math.sin(a) * .1).normalize(); if (q.y < -.25) break; line.push(q); } if (line.length > 2) c.cracks.push(line); } if (c.cracks.length > 18) c.cracks.splice(0, c.cracks.length - 18);
+  const tris = p.array, out = [], outN = [], ray = q => { let best = 0; for (let t = 0; t < tris.length; t += 9) { const ax = tris[t], ay = tris[t + 1] - .3, az = tris[t + 2], bx = tris[t + 3] - ax, by = tris[t + 4] - .3 - ay, bz = tris[t + 5] - az, cx = tris[t + 6] - ax, cy = tris[t + 7] - .3 - ay, cz = tris[t + 8] - az, px = q.y * cz - q.z * cy, py = q.z * cx - q.x * cz, pz = q.x * cy - q.y * cx, D = bx * px + by * py + bz * pz; if (Math.abs(D) < 1e-9) continue; const u = -(ax * px + ay * py + az * pz) / D; if (u < 0 || u > 1) continue; const qx = -ay * bz + az * by, qy = -az * bx + ax * bz, qz = -ax * by + ay * bx, w = (q.x * qx + q.y * qy + q.z * qz) / D; if (w < 0 || u + w > 1) continue; const e = (cx * qx + cy * qy + cz * qz) / D; if (e > best) best = e; } return best ? q.clone().multiplyScalar(best + .006).add(mid) : null; };
+  for (const line of c.cracks) { const fine = []; line.forEach((q, i) => { if (i) fine.push(line[i - 1].clone().lerp(q, .5).normalize()); fine.push(q); }); const pts = fine.map(ray); let L = null, R = null; pts.forEach((q, i) => { if (!q) { L = R = null; return; } const nx = pts[i + 1] || pts[i - 1]; if (!nx) return; const w = V().subVectors(nx, q).cross(fine[i]).normalize().multiplyScalar((.004 + .011 * (1 - i / pts.length)) * (.6 + hash1(i, line.length) * .8)), a = q.clone().add(w), b = q.clone().sub(w); if (L) for (const e of [L, a, R, R, a, b, L, R, a, R, b, a]) { out.push(e.x, e.y, e.z); outN.push(fine[i].x, fine[i].y, fine[i].z); } L = a; R = b; }); }
+  if (c.lines) { c.g.remove(c.lines); c.lines.geometry.dispose(); } const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(outN, 3)); c.g.add(c.lines = new THREE.Mesh(lg, crackMat));
+}
+const crackMat = new THREE.MeshLambertMaterial({ color: '#241f1b' });
+
+/* stumps stand wherever a tree was taken, until it grows back */
+const stumpG = {}, stumpDir = o => o.dir ?? o.id % 8;
+function setStumps() {
+  const want = new Map(), R1 = isTouch ? 48 : 70; stumpAt = [P.x, P.z];
+  for (const o of res) if (o.stump = !!(o.gone && o.gone < 1e8 && isTree(o) && Math.abs(o.x - P.x) < R1 && Math.abs(o.z - P.z) < R1 && !built.some(b => Math.hypot(b.x - o.x, b.z - o.z) < (b.k === 'shelter' ? 4 : b.k === 'hut' ? 2.4 : 1.1)))) { const k = o.type + stumpDir(o); (want.get(k) || want.set(k, []).get(k)).push(o); }
+  for (const [k, m] of stumps) if (!want.has(k)) m.count = 0;
+  for (const [k, l] of want) { let m = stumps.get(k); if (!m || m.instanceMatrix.count < l.length) { if (m) { world.remove(m); m.dispose(); } const o = l[0]; stumpG[isle + k] ||= fuse([kitOf(o.type).lo.out], notched(o.type, [{ q: stumpDir(o), d: deep(o, FELLED) }], -1)); m = new THREE.InstancedMesh(stumpG[isle + k], vc, l.length + 12); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; world.add(m); stumps.set(k, m); } l.forEach((o, i) => m.setMatrixAt(i, M4.compose(V(o.x, o.y, o.z), Q.setFromEuler(E.set(0, o.r, 0)), V(o.s, o.s, o.s)))); m.count = l.length; m.instanceMatrix.needsUpdate = true; }
+}
+function fuse(outs, g) { const all = [[], [], [], []]; for (const o of outs) o.forEach((a, i) => append(all[i], a)); ['position', 'normal', 'color', 'tx'].forEach((n, i) => append(all[i], g.attributes[n].array)); g.dispose(); return shapeOf(all); }
+
+/* a tree comes down: it turns on the last of its wood, meets the ground, slides off the stump and stays there */
+function bringDown(o, dx, dz) {
+  const away = Math.atan2(dx, dz), L0 = CUT[o.type].up * o.s + 1.4, hits = a => { for (let q = 1.2; q < L0; q += .6) for (const w of [-.9, 0, .9]) { const x = o.x + Math.sin(a) * q + Math.cos(a) * w, z = o.z + Math.cos(a) * q - Math.sin(a) * w; if (hallsAt(x, z).some(h => inside(h, x, z, .3)) || built.some(b => ['shelter', 'hut'].includes(b.k) && Math.hypot(b.x - x, b.z - z) < (b.k === 'hut' ? 2 : 3.2))) return true; } return false; };
+  const a0 = [0, .5, -.5, 1, -1, 1.5, -1.5].map(q => away + q).find(a => !hits(a)) ?? away; dx = Math.sin(a0); dz = Math.cos(a0);      // it does not come down through a house
+  const T = CUT[o.type], k = kitOf(o.type), c = o.cut?.cuts, w = c?.length ? c.reduce((a, b) => b.d > a.d ? b : a) : { q: eighth(o, o.x - dx, o.z - dz) }, d = deep(o, FELLED); o.dir = w.q; mend(o);
+  const f = { o, dx, dz, a: 0, v: .16, t: 0, st: 0, ax: V(dz, 0, -dx), p: new THREE.Group(), parts: [] }, half1 = deep(o, .5) * o.s, M = new THREE.Matrix4().compose(V(0, 0, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, o.r, 0)), V(o.s, o.s, o.s)), cen = V(lerp(k.a.x, k.b.x, .3), T.y, lerp(k.a.z, k.b.z, .3)).applyMatrix4(M);
+  f.x = o.x + cen.x + dx * half1 * .8; f.y = o.y + cen.y; f.z = o.z + cen.z + dz * half1 * .8; const back = new THREE.Matrix4().makeTranslation(o.x - f.x, o.y - f.y, o.z - f.z).multiply(M);
+  const wood = fuse([k.hi.out], notched(o.type, [{ q: w.q, d }], 1)).applyMatrix4(back), leaf = geo[TYPES[o.type].meshes[1]].clone().applyMatrix4(back);
+  for (const [g, m, thick] of [[wood, vc, .02], [leaf, leafMat, .3]]) { g.computeBoundingSphere(); g.boundingSphere.radius += 2; const q = mesh(g, m); f.p.add(q); f.parts.push({ g, base: g.attributes.position.array.slice(), thick }); } f.p.position.set(f.x, f.y, f.z); scene.add(f.p);
+  // where it will lie: points along the trunk, plus the crown, which the branches hold a little off the ground
+  const pts = [], pw = f.parts[0].base, core = (T.core || 9) * o.s; for (let i = 0; i < pw.length; i += 9) { const x = pw[i] + f.x - o.x, z = pw[i + 2] + f.z - o.z; if (Math.hypot(x, z) < core) pts.push([pw[i] * dx + pw[i + 2] * dz, pw[i + 1], pw[i] * -dz + pw[i + 2] * dx, 0]); } pts.push([0, (T.up - T.y) * o.s, 0, T.soft * o.s]);
+  const need = (a, x, z) => { let h = -99; const C1 = Math.cos(a), S1 = Math.sin(a); for (const [q, y, side, pad] of pts) { const F = q * C1 + y * S1, U1 = -q * S1 + y * C1; h = Math.max(h, floorAt1(x + dx * F - dz * side, z + dz * F + dx * side) + pad - U1); } return h; };
+  f.a1 = 1.1; while (f.a1 < 2.2 && need(f.a1 + .02, f.x, f.z) < f.y) f.a1 += .02; while (f.a1 > .5 && need(f.a1, f.x, f.z) > f.y) f.a1 -= .02;
+  f.x2 = f.x + dx * .16; f.z2 = f.z + dz * .16; let low = 1e9; const com = (T.up - T.y) * o.s * .5; for (let a = f.a1 - .7; a < f.a1 + .25; a += .02) { const h = need(a, f.x2, f.z2), e = h + Math.cos(a) * com; if (e < low) { low = e; f.a2 = a; f.y2 = h; } }
+  falling.push(f); f.r = half1; stumpAt = null; wipeUp(o, -dx, -dz); return f;
+}
+const floorAt1 = (x, z) => heightAt(x, z);
+function press(f) {                              // nothing goes through the ground: twigs and leaves are pushed flat against it
+  const C1 = Math.cos(f.a), S1 = Math.sin(f.a), { dx, dz } = f, p = f.p.position; for (const q of f.parts) { const A = q.g.attributes.position, a = A.array, b = q.base; for (let i = 0; i < b.length; i += 3) { const along = b[i] * dx + b[i + 2] * dz, side = b[i + 2] * dx - b[i] * dz, F = along * C1 + b[i + 1] * S1; let H1 = b[i + 1] * C1 - along * S1; const g = floorAt1(p.x + dx * F - dz * side, p.z + dz * F + dx * side) + .02 + q.thick * hash1(Math.floor(i / 18), 2) - p.y; if (H1 < g) { H1 = g; const n = F * C1 - H1 * S1; a[i] = dx * n - dz * side; a[i + 2] = dz * n + dx * side; a[i + 1] = F * S1 + H1 * C1; } else { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; } } A.needsUpdate = true; }
+}
+function stepFalling(dt) {
+  for (const f of falling) {
+    f.t += dt;
+    if (!f.st) { f.v += dt * 2.3 * (Math.sin(f.a) + .1); f.a += f.v * dt; if (f.a >= f.a1) { f.a = f.a1; f.st = 1; f.t = 0; f.hit = 1; sfx.fall(f.o); timber(f); const L = (CUT[f.o.type].up - .6) * f.o.s, x = f.o.x + f.dx * L, z = f.o.z + f.dz * L; puff(x, floorAt1(x, z) + .4, z, ['#6cb23c', '#8fae4a', '#c9b88a'], 26, { w: 1.4, sp: 3.4, up: 2.6 }); puff(f.o.x + f.dx * L * .5, floorAt1(f.o.x + f.dx * L * .5, f.o.z + f.dz * L * .5) + .2, f.o.z + f.dz * L * .5, ['#cdb583', '#a8905f'], 14, { w: 1, up: 1.4, sp: 2.6, s: .13 }); const d = Math.hypot(P.x - x, P.z - z); if (!calm && d < 14) shake = Math.max(shake, .22 * (1 - d / 14)); } }
+    else { const k = Math.min(1, f.t / .55), e = k * k * (3 - 2 * k), hop = Math.sin(Math.min(1, f.t / .4) * Math.PI) * .07 * (1 - k * .5); f.a = lerp(f.a1, f.a2, e) - hop; f.p.position.set(lerp(f.x, f.x2, e), lerp(f.y, f.y2, Math.min(1, k * k * 1.3)), lerp(f.z, f.z2, e)); if (k === 1 && f.t > .56) { f.a = f.a2; f.p.position.y = f.y2; f.done = 1; play('land', f.o, 1.2, .7); } }
+    f.p.quaternion.setFromAxisAngle(f.ax, f.a); if (f.a > .6) press(f);
+  }
+  if (falling.some(f => f.done)) { for (const f of falling) if (f.done) { const L = (CUT[f.o.type].up - CUT[f.o.type].y) * f.o.s * .8, s = Math.sin(f.a), c = Math.cos(f.a); for (const q of f.parts) q.base = null; f.A = [f.p.position.x, f.p.position.y, f.p.position.z]; f.B = [f.A[0] + f.dx * s * L, f.A[1] + c * L, f.A[2] + f.dz * s * L]; logs.push(f); } falling = falling.filter(f => !f.done); while (logs.length > (isTouch ? 8 : 14)) { let b = logs[0], d = -1; for (const q of logs.slice(0, -1)) { const e = Math.hypot(q.o.x - P.x, q.o.z - P.z); if (e > d) { d = e; b = q; } } dropLog(b); } }
+}
+function dropLog(f) { scene.remove(f.p); for (const q of f.parts) q.g.dispose(); logs = logs.filter(q => q !== f); }
+const logGap = (f, x, z) => { const ex = f.B[0] - f.A[0], ez = f.B[2] - f.A[2], t = clamp(((x - f.A[0]) * ex + (z - f.A[2]) * ez) / (ex * ex + ez * ez), 0, 1); return [Math.hypot(f.A[0] + ex * t - x, f.A[2] + ez * t - z), t]; };
+function logTop(x, z, y) {                       // you step up onto a fallen trunk
+  let b = -99; for (const f of logs) { const [d, t] = logGap(f, x, z), r = f.r * (1 - t * .4); if (d > r) continue; const h = lerp(f.A[1], f.B[1], t) + Math.sqrt(r * r - d * d); if (h < y + .62) b = Math.max(b, h); } return b;
+}
+
+/* chips and chunks that fly off, land and stay */
+const SCRAPS = isTouch ? 60 : 90, scrapSet = [[mk([[boulder(31, 9, 1), '#ffffff', [0, 0, 0], undefined, [1, .7, .85]]]), 0], [mk([[G.box(1, .16, .5), '#ffffff', [0, 0, 0], [0, 0, .1], undefined, undefined, WOOD], [G.box(.7, .14, .3), '#e6d6c2', [.35, .05, .1], [0, .3, .35], undefined, undefined, WOOD]]), 0]].map(([g]) => { const m = new THREE.InstancedMesh(g, vc, SCRAPS); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !isTouch; for (let i = 0; i < SCRAPS; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, CCb.set('#fff')); } scene.add(m); return { m, l: Array(SCRAPS).fill(null), i: 0 }; });
+function scrap(kind, x, y, z, vx, vy, vz, s, col, long = 1) { const q = scrapSet[kind], i = q.i; q.i = (i + 1) % SCRAPS; q.l[i] = { x, y, z, vx, vy, vz, s, long, a: rand(TAU), b: rand(TAU), wa: rand(-9, 9), wb: rand(-9, 9), live: 1 }; q.m.setColorAt(i, CCb.set(col)); q.m.instanceColor.needsUpdate = true; }
+function stepScraps(dt) { for (const q of scrapSet) { let any = 0; q.l.forEach((b, i) => { if (!b || !b.live) return; any = 1; b.vy -= 11 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.a += b.wa * dt; b.b += b.wb * dt; const g = heightAt(b.x, b.z) + b.s * (q === scrapSet[0] ? .4 : .1); if (b.y < g) { b.y = g; if (b.vy < -1.6) { b.vy *= -.28; b.vx *= .5; b.vz *= .5; b.wa *= .4; b.wb *= .4; } else { b.live = 0; if (q === scrapSet[1]) b.a = rand(-.15, .15); } } q.m.setMatrixAt(i, M4.compose(V(b.x, b.y, b.z), Q.setFromEuler(E.set(b.a, b.b, 0)), V(b.s * b.long, b.s, b.s))); }); if (any) q.m.instanceMatrix.needsUpdate = true; } }
+function chipsFrom(o, x, z, n) { const l = Math.hypot(x - o.x, z - o.z) || 1, ux = (x - o.x) / l, uz = (z - o.z) / l, tree1 = isTree(o), r = tree1 ? deep(o, .5) * o.s : .8 * o.s, y = o.y + (tree1 ? CUT[o.type].y * o.s : .6 * o.s), col = tree1 ? PALE : rockCol(o); for (let i = 0; i < n; i++) scrap(tree1 ? 1 : 0, o.x + ux * r, y + rand(-.06, .1), o.z + uz * r, ux * rand(.6, 2.4) + rand(-1.3, 1.3), rand(1, 3), uz * rand(.6, 2.4) + rand(-1.3, 1.3), tree1 ? rand(.05, .11) : rand(.05, .12), pick(col)); }
+const rockCol = o => { const c = geo[TYPES[o.type].meshes[0]].attributes.color, l = []; for (let i = 0; i < 4; i++) { const k = Math.floor(rand(c.count)); l.push(new THREE.Color(c.getX(k), c.getY(k), c.getZ(k))); } return l; };
+function wipeUp(o, ux, uz) { chipsFrom(o, o.x + ux, o.z + uz, 5); }
+function shatter(o) { const col = rockCol(o); mend(o); for (let i = 0; i < 16; i++) { const a = i * 2.4 + rand(.6), r = rand(.15, .75) * o.s, big1 = i < 7; scrap(0, o.x + Math.cos(a) * r, o.y + rand(.2, .8) * o.s, o.z + Math.sin(a) * r, Math.cos(a) * rand(.5, big1 ? 1.4 : 3), rand(.4, big1 ? 1.6 : 3.4), Math.sin(a) * rand(.5, big1 ? 1.4 : 3), (big1 ? rand(.2, .36) : rand(.06, .14)) * o.s, pick(col)); } puff(o.x, o.y + .4, o.z, ['#b4b0ab', '#8f8a86'], 18, { w: .6, s: .15, up: 1.8 }); }
+function splinter(x, y, z, n, w = .8) { for (let i = 0; i < n; i++) scrap(1, x + rand(-w, w), y + rand(-.6, .6), z + rand(-w, w), rand(-2.4, 2.4), rand(1, 3.6), rand(-2.4, 2.4), rand(.1, .22), pick(['#8b6b4a', '#a08262', '#6f543b']), rand(1.5, 4)); }
+function clearBreaks() { for (const o of [...hurtList]) { o.gone = 1; mend(o); } hurtList = []; for (const f of [...logs]) dropLog(f); for (const m of stumps.values()) m.dispose(); stumps.clear(); stumpAt = null; cutKit = {}; for (const q of scrapSet) { q.l.fill(null); for (let i = 0; i < SCRAPS; i++) q.m.setMatrixAt(i, ZERO); q.m.instanceMatrix.needsUpdate = true; } }
+function stepBreaks(dt) { if (falling.length) stepFalling(dt); stepScraps(dt); if (!stumpAt || Math.abs(stumpAt[0] - P.x) + Math.abs(stumpAt[1] - P.z) > 14) setStumps(); }
+
 /* ---------- input ---------- */
 const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, looks = new Map(); let mouseAct = false, btnAct = false, wantJump = false, holdJump = false, canLock = true, dragged = 0;
 const input = {
@@ -4040,7 +4177,7 @@ function tick(dt) {
 function flicker(f, s) { f.scale.set(s * (1 + Math.sin(perf * 13 + s) * .12), s * (1 + Math.sin(perf * 17) * .16 + Math.sin(perf * 7) * .1), s * (1 + Math.cos(perf * 11) * .12)); f.rotation.y = perf * 2; }
 function visuals(dt) {                          // everything that moves whether or not the game is paused
   drawWalls(); wind.value = wx.windT; for (const o of res) if (o.wob > 0) { o.wob -= dt; place(o, o.s, o.wob > 0 ? Math.sin(o.wob * 40) * o.wob * .12 : 0); }
-  for (const f of falling) { f.v += dt * 2.6 * (f.a + .25); f.a += f.v * dt; if (f.a > 1.45 && !f.hit) { f.hit = 1; sfx.fall(f.o); timber(f); puff(f.o.x - Math.sin(P.face) * 2.5, f.o.y + .4, f.o.z - Math.cos(P.face) * 2.5, ['#6cb23c', '#d8c566'], 18, { w: 1.2 }); } f.p.quaternion.setFromAxisAngle(f.ax, Math.min(1.5, f.a)); if (f.a > 4) f.p.scale.multiplyScalar(Math.exp(-dt * 5)); if (f.a > 9) scene.remove(f.p); } falling = falling.filter(f => f.a <= 9);
+  stepBreaks(dt);
   const list = []; for (const f of fires) { const on = f.fuel > 0, s = .55 + clamp(f.fuel / 200, 0, 1) * .5; f.f.visible = on; if (on) { flicker(f.f, s); list.push([f.x, f.y + 1, f.z, 26 * s]); if (Math.random() < dt * 5) puff(f.x, f.y + .7, f.z, ['#ffb52e', '#ff7a18'], 1, { lit: 1, g: -1, up: 1, sp: .5, life: 1.4, s: .05 }); } }
   for (const b of built) if (b.jolt > 0) { b.jolt -= dt; b.m.position.x = b.x + (b.jolt > 0 ? Math.sin(perf * 55) * .05 : 0); }
   for (const b of built) if (b.shake > 0) { if (b.k === 'wall') wallsDirty = true; b.shake -= dt; b.m.position.x = b.x + (b.shake > 0 ? Math.sin(b.shake * 60) * .05 : 0); }
@@ -4144,7 +4281,7 @@ function boot(d) {
   setTimeout(() => store('deadtide-boot', 0), 4000); addEventListener('pagehide', () => store('deadtide-boot', 0));
   const l = read('deadtide-look'); if (l?.look) { for (const k in LOOKS) if (Number.isInteger(l.look[k])) look[k] = clamp(l.look[k], 0, (LOOKS[k].opts || LOOKS[k].sw).length - 1); who = String(l.who || '').slice(0, 16); }
   if (d?.save) { hotSave = d.save; } resize(); hotSave || tries > 1 ? openTitle() : openLinked(); $('load').remove(); setTimeout(makeSounds, 600);
-window.deadtide = { get halls() { return halls; }, get spots() { return spots; }, get inHall() { return inHall; }, footAt, hallRoute, hallPush, wallAt, outOf, localTo, place3, local, ISLES, RULES, get isle() { return isle; }, lob, onLava, get lavaPts() { return lavaPts; }, get blocks() { return blocks; }, get lobs() { return lobs; }, get patches() { return patches; }, get boat() { return boat; }, get caves() { return caves; }, rawHeight, raiseBoss, placeR: place, get lane() { return LANE; }, ISLES, setHere(k) { newIsle = k; }, setMode(k) { newMode = k; }, openChart, sailOn, sailed, get plan() { return plan; }, startDaily, endDaily, dailyOf, openPhoto, closePhoto, drawPhoto, get ph() { return ph; }, postcard, campPicture, showCard, resume, get ending() { return ending; }, set ending(v) { ending = v; }, TALENT, get fires() { return fires; }, QUESTS, RARE, ROWS, startQuest, nextStep, stepOf, goalAt, raise, setUp, useStation, callForHelp, rescued, startRow, settle, startFeast, sing, dock, undock, buy, openTrade, syncProps, campDawn, campM, model, skilled, talentFor, addFolk, get sos() { return sos; }, set feastT(v) { feastT = v; }, get feastT() { return feastT; }, get trader() { return trader; }, get deal() { return deal; }, get props() { return props; }, get campG() { return campG; }, SKILLS, TROPHY, PALS, RECIPES, level, perk, gain, choose, knows, trophy, wonNight, openLegend, usePal, stepDog, stepMacaw, addPal, meetPals, keepLegend, landFoe, get pals() { return pals; }, get yanks() { return yanks; }, get zaps() { return zaps; }, get burning() { return burning; }, PLACES, NOTES, chooseSpots, place3, placeAt, readNote, closeNote, usePower, look3, openGlider, rideZip, boardRaft, stopFly, launchRaft, shoreAt, openMap, drawMap, zipAt, heightAt, die, get seen() { return seen; }, get bottles() { return bottles; }, get idols() { return idols; }, get watchT() { return watchT; }, get spawn() { return spawn; }, get peaks() { return peaks; }, get res2() { return res; }, get king() { return king; }, raiseKing, stepRed, redDay, redNight, waveNow, grabArm, fireBallista, ringBell, get shots() { return shots; }, get redK() { return redK; }, get cine() { return cine; }, set cine(v) { cine = v; }, dodge, stepAct, strike, blow, ease, mus, danger, stepMusic, get corpses() { return corpses; }, get detail() { return detail; }, get freeze() { return freeze; }, get slowT() { return slowT; }, input, KIN, addAnimal, spook, beastRig, stepBoar, poseAnimal, get flock() { return flock; }, get swarms() { return swarms; }, play, loops, bank, SND, stepAudio, audioOn, underfoot, get audio() { return { AC, out, unmade, voices, heard }; }, addSkeeter, stepSkeeter, swat, get skeeter() { return skeeter; }, seaRig, bendSpine, stepSeaMonster, get seaIn() { return seaIn; }, toggleBar, tapBar, get barIds() { return barIds; }, stopPlacing, finishPlace, get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
+window.deadtide = { get logs() { return logs; }, get falling() { return falling; }, get hurtList() { return hurtList; }, get stumps() { return stumps; }, scrapSet, bringDown, hallOfT: (x, z) => hallsAt(x, z).some(h => inside(h, x, z)), wound, isTree, setStumps, fell, strike, geo, TYPES, place, get halls() { return halls; }, get spots() { return spots; }, get inHall() { return inHall; }, footAt, hallRoute, hallPush, wallAt, outOf, localTo, place3, local, ISLES, RULES, get isle() { return isle; }, lob, onLava, get lavaPts() { return lavaPts; }, get blocks() { return blocks; }, get lobs() { return lobs; }, get patches() { return patches; }, get boat() { return boat; }, get caves() { return caves; }, rawHeight, raiseBoss, placeR: place, get lane() { return LANE; }, ISLES, setHere(k) { newIsle = k; }, setMode(k) { newMode = k; }, openChart, sailOn, sailed, get plan() { return plan; }, startDaily, endDaily, dailyOf, openPhoto, closePhoto, drawPhoto, get ph() { return ph; }, postcard, campPicture, showCard, resume, get ending() { return ending; }, set ending(v) { ending = v; }, TALENT, get fires() { return fires; }, QUESTS, RARE, ROWS, startQuest, nextStep, stepOf, goalAt, raise, setUp, useStation, callForHelp, rescued, startRow, settle, startFeast, sing, dock, undock, buy, openTrade, syncProps, campDawn, campM, model, skilled, talentFor, addFolk, get sos() { return sos; }, set feastT(v) { feastT = v; }, get feastT() { return feastT; }, get trader() { return trader; }, get deal() { return deal; }, get props() { return props; }, get campG() { return campG; }, SKILLS, TROPHY, PALS, RECIPES, level, perk, gain, choose, knows, trophy, wonNight, openLegend, usePal, stepDog, stepMacaw, addPal, meetPals, keepLegend, landFoe, get pals() { return pals; }, get yanks() { return yanks; }, get zaps() { return zaps; }, get burning() { return burning; }, PLACES, NOTES, chooseSpots, place3, placeAt, readNote, closeNote, usePower, look3, openGlider, rideZip, boardRaft, stopFly, launchRaft, shoreAt, openMap, drawMap, zipAt, heightAt, die, get seen() { return seen; }, get bottles() { return bottles; }, get idols() { return idols; }, get watchT() { return watchT; }, get spawn() { return spawn; }, get peaks() { return peaks; }, get res2() { return res; }, get king() { return king; }, raiseKing, stepRed, redDay, redNight, waveNow, grabArm, fireBallista, ringBell, get shots() { return shots; }, get redK() { return redK; }, get cine() { return cine; }, set cine(v) { cine = v; }, dodge, stepAct, strike, blow, ease, mus, danger, stepMusic, get corpses() { return corpses; }, get detail() { return detail; }, get freeze() { return freeze; }, get slowT() { return slowT; }, input, KIN, addAnimal, spook, beastRig, stepBoar, poseAnimal, get flock() { return flock; }, get swarms() { return swarms; }, play, loops, bank, SND, stepAudio, audioOn, underfoot, get audio() { return { AC, out, unmade, voices, heard }; }, addSkeeter, stepSkeeter, swat, get skeeter() { return skeeter; }, seaRig, bendSpine, stepSeaMonster, get seaIn() { return seaIn; }, toggleBar, tapBar, get barIds() { return barIds; }, stopPlacing, finishPlace, get mounds() { return mounds; }, get holes() { return holes; }, dig, digLevel, get worn() { return worn; }, get hero() { return hero; }, get held() { return held; }, dress, wayTo, trustUp, handOver, upgradeHouse, get CARS() { return CARS; }, getIn, getOut, fitCar, get folk() { return folk; }, addFolk, openTalk, setJob, stepFolk, folkDawn, planCamp, wx, strikeBolt, mobWalled, shackAt, spawnNear, get S() { return S; }, P, view, frame, tick, load, fresh, addMonster, give, craft, RECIPES, act, show, startNew, openLook, useSlot, upgrade, count, win, addSeaMonster, get sea1() { return sea1; }, camera2: 0, get drops2() { return drops; }, get boat() { return boat; }, get caves() { return caves; }, wallDist, travel, addBuild, heightAt, pack, get drops() { return drops; }, get monsters() { return monsters; }, get boars() { return boars; }, get res() { return res; }, get ponds() { return ponds; }, get summit() { return summit; }, get mode() { return mode; }, camera, get target() { return target; }, get built() { return built; }, keys, renderer, get placing() { return placing; } };
   if (!window.__still) requestAnimationFrame(t => { last = t; loop(t); });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ['play', 'craft', 'paused', 'bag', 'talk', 'people', 'map', 'note', 'legend', 'trade', 'photo', 'card'].includes(mode) && !S.daily && !S.sailed ? { save: pack() } : {});
