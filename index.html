@@ -26,7 +26,7 @@ h3{font-size:23px;line-height:1.2;font-weight:700}
 .go:hover{background:#a92411}
 .go[hidden]{display:none}
 .go.alt{background:var(--foam);color:var(--ink)}.go.alt:hover{background:#fff}
-.start{display:flex;flex-wrap:wrap;gap:12px}
+.start{display:flex;flex-wrap:wrap;gap:12px}.more{display:flex;flex-wrap:wrap;gap:0 24px;margin:6px 0 0}.more[hidden]{display:none}.more a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;font-size:18px;text-underline-offset:4px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 
 #top{position:relative;height:clamp(500px,82svh,900px);overflow:hidden;color:var(--foam);transition:color .3s}
 #top.light{color:#0c2433}
@@ -126,7 +126,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <div class="name">
     <h1>Dead Tide</h1>
     <p>Survive a desert island where the dead walk at night and the sea is never safe.</p>
-    <div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div>
+    <div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div><p class="more" data-more hidden><a href="play/?howto">How to play</a><a href="play/?about">About</a></p>
   </div>
 </header>
 <div class="bar"><div class="in">
@@ -236,7 +236,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 32px;justify-content:space-betwee
   <div class="w"><h2>Play it in your browser</h2><p class="lead">There is nothing to install. It works with touch on an iPad or phone, or with a keyboard and mouse, and it saves your island on the device you play on.</p></div>
   <div><h3>On a touch screen</h3><dl><dt>Left thumb</dt><dd>Move. Push to the edge to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Big button</dt><dd>Attack, gather, drink and build. Hold it in a fight for a heavy blow</dd><dt>Roll button</dt><dd>Dodge</dd><dt>Arrow button</dt><dd>Jump. Hold it in the water to dive</dd><dt>Hammer</dt><dd>Craft</dd><dt>Compass</dt><dd>Open the map</dd><dt>Star</dt><dd>Skills, weapons, trophies and pets</dd></dl></div>
   <div><h3>On a keyboard</h3><dl><dt>W A S D</dt><dd>Move. Shift to run, Space to jump</dd><dt>Mouse</dt><dd>Look around. Click or press E to use and attack. Hold it in a fight for a heavy blow</dd><dt>R</dt><dd>Dodge</dd><dt>C</dt><dd>Craft</dd><dt>B</dt><dd>Open your backpack</dd><dt>M</dt><dd>Open the map</dd><dt>K</dt><dd>Skills, weapons, trophies and pets</dd><dt>T</dt><dd>Torch on or off</dd></dl></div>
-  <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div></div>
+  <div class="w"><div class="start"><a class="go" data-continue href="play/?continue" hidden>Continue</a><a class="go" data-play href="play/?new">Play the game</a><a class="go alt" data-daily href="play/?daily" hidden>Island of the day</a></div><p class="more" data-more hidden><a href="play/?howto">How to play</a><a href="play/?about">About</a></p></div>
 </div></section>
 </main>
 <footer><div class="in"><span>Dead Tide</span><span>All pictures come from the game.</span></div></footer>
@@ -248,7 +248,7 @@ const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
 const play=all('[data-play]');
 const start=()=>{if(new URL(play[0].href).origin!==location.origin)return;
  let saved=null;try{saved=JSON.parse(localStorage.getItem('deadtide-save'))}catch(e){}
- all('[data-continue]').forEach(a=>a.hidden=!saved);all('[data-daily]').forEach(a=>a.hidden=false);
+ all('[data-continue]').forEach(a=>a.hidden=!saved);all('[data-daily],[data-more]').forEach(a=>a.hidden=false);
  play.forEach(a=>{a.textContent='New game';a.classList.toggle('alt',!!saved)})};
 start();addEventListener('pageshow',start);
 // time of day
